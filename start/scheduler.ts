@@ -35,6 +35,7 @@ import RefreshPlaceCoordinates from '#jobs/refresh_place_coordinates'
 import RefreshPlaceIds from '#jobs/refresh_place_ids'
 import PurgeSearchEventCoordinates from '#jobs/purge_search_event_coordinates'
 import RecomputeVendorResponseStats from '#jobs/recompute_vendor_response_stats'
+import ExpireManualQuotes from '#jobs/expire_manual_quotes'
 
 /**
  * Abandoned instant-quote cleanup, in two stages so it stays reversible for a
@@ -134,3 +135,10 @@ RecomputeVendorResponseStats.schedule({})
   .id('recompute-vendor-response-stats')
   .cron('25 4 * * *')
   .run()
+
+/**
+ * Hourly: manual quotes past the vendor's validity become rejected/abandoned
+ * (manual_quote_service.ts). Overlap-safe: each update is conditional on the
+ * quote still being sent.
+ */
+ExpireManualQuotes.schedule({}).id('expire-manual-quotes').cron('40 * * * *').run()

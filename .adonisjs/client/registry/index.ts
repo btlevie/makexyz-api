@@ -564,6 +564,42 @@ const routes = {
     tokens: [{"old":"/v1/vendor/projects/:uuid/files/:fileUuid","type":0,"val":"v1","end":""},{"old":"/v1/vendor/projects/:uuid/files/:fileUuid","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/projects/:uuid/files/:fileUuid","type":0,"val":"projects","end":""},{"old":"/v1/vendor/projects/:uuid/files/:fileUuid","type":1,"val":"uuid","end":""},{"old":"/v1/vendor/projects/:uuid/files/:fileUuid","type":0,"val":"files","end":""},{"old":"/v1/vendor/projects/:uuid/files/:fileUuid","type":1,"val":"fileUuid","end":""}],
     types: placeholder as Registry['vendor.vendor_manual_projects.destroy_file']['types'],
   },
+  'vendor.vendor_manual_quotes.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/vendor/projects/:projectUuid/quotes',
+    tokens: [{"old":"/v1/vendor/projects/:projectUuid/quotes","type":0,"val":"v1","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes","type":0,"val":"projects","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes","type":1,"val":"projectUuid","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes","type":0,"val":"quotes","end":""}],
+    types: placeholder as Registry['vendor.vendor_manual_quotes.index']['types'],
+  },
+  'vendor.vendor_manual_quotes.store': {
+    methods: ["POST"],
+    pattern: '/v1/vendor/projects/:projectUuid/quotes',
+    tokens: [{"old":"/v1/vendor/projects/:projectUuid/quotes","type":0,"val":"v1","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes","type":0,"val":"projects","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes","type":1,"val":"projectUuid","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes","type":0,"val":"quotes","end":""}],
+    types: placeholder as Registry['vendor.vendor_manual_quotes.store']['types'],
+  },
+  'vendor.vendor_manual_quotes.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/vendor/projects/:projectUuid/quotes/:uuid',
+    tokens: [{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":0,"val":"v1","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":0,"val":"projects","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":1,"val":"projectUuid","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":0,"val":"quotes","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":1,"val":"uuid","end":""}],
+    types: placeholder as Registry['vendor.vendor_manual_quotes.show']['types'],
+  },
+  'vendor.vendor_manual_quotes.update': {
+    methods: ["PATCH"],
+    pattern: '/v1/vendor/projects/:projectUuid/quotes/:uuid',
+    tokens: [{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":0,"val":"v1","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":0,"val":"projects","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":1,"val":"projectUuid","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":0,"val":"quotes","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":1,"val":"uuid","end":""}],
+    types: placeholder as Registry['vendor.vendor_manual_quotes.update']['types'],
+  },
+  'vendor.vendor_manual_quotes.destroy': {
+    methods: ["DELETE"],
+    pattern: '/v1/vendor/projects/:projectUuid/quotes/:uuid',
+    tokens: [{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":0,"val":"v1","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":0,"val":"projects","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":1,"val":"projectUuid","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":0,"val":"quotes","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid","type":1,"val":"uuid","end":""}],
+    types: placeholder as Registry['vendor.vendor_manual_quotes.destroy']['types'],
+  },
+  'vendor.vendor_manual_quotes.send': {
+    methods: ["POST"],
+    pattern: '/v1/vendor/projects/:projectUuid/quotes/:uuid/send',
+    tokens: [{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid/send","type":0,"val":"v1","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid/send","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid/send","type":0,"val":"projects","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid/send","type":1,"val":"projectUuid","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid/send","type":0,"val":"quotes","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid/send","type":1,"val":"uuid","end":""},{"old":"/v1/vendor/projects/:projectUuid/quotes/:uuid/send","type":0,"val":"send","end":""}],
+    types: placeholder as Registry['vendor.vendor_manual_quotes.send']['types'],
+  },
   'vendor.vendor_conversations.decline': {
     methods: ["POST"],
     pattern: '/v1/vendor/conversations/:uuid/decline',

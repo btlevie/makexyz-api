@@ -119,6 +119,11 @@ export default class CheckoutSessionsController {
     if (!project) {
       return { error: 'Project not found' }
     }
+    // Paying for a manufacturer's custom quote is manual-quote Step 5; until
+    // then it never reaches the instant-quote checkout (or routing).
+    if (project.source === 'manual') {
+      return { error: 'Quote not found' }
+    }
 
     const quote = await Quote.query()
       .where('uuid', params.uuid)

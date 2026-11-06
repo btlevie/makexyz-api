@@ -1,6 +1,7 @@
 import { QuoteItemSchema } from '#database/schema'
 import { belongsTo, column } from '@adonisjs/lucid/orm'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
+import Material from '#models/material'
 import PricingConfig from '#models/pricing_config'
 import ProjectFile from '#models/project_file'
 import Quote from '#models/quote'
@@ -13,7 +14,8 @@ export default class QuoteItem extends QuoteItemSchema {
    * callers to guess which they got.
    */
   @column({
-    prepare: (value: unknown) => (value === null || value === undefined ? value : JSON.stringify(value)),
+    prepare: (value: unknown) =>
+      value === null || value === undefined ? value : JSON.stringify(value),
     consume: (value: unknown) =>
       typeof value === 'string' ? (value === '' ? null : JSON.parse(value)) : (value ?? null),
   })
@@ -27,4 +29,8 @@ export default class QuoteItem extends QuoteItemSchema {
 
   @belongsTo(() => PricingConfig)
   declare pricingConfig: BelongsTo<typeof PricingConfig>
+
+  /** Manual quote lines: the optional material. */
+  @belongsTo(() => Material)
+  declare material: BelongsTo<typeof Material>
 }

@@ -34,6 +34,8 @@ import { principalOf, refreshRiskProfile } from '#services/messaging_risk_servic
 import VendorImage from '#models/vendor_image'
 import { approveProfileText, rejectProfileText } from '#services/vendor_profile_service'
 import { approveImage, rejectImage } from '#services/vendor_image_service'
+import Quote from '#models/quote'
+import { completeHeldSend, returnHeldQuoteToDraft } from '#services/manual_quote_service'
 
 export const MODERATOR_BLOCK_REASON =
   "This message wasn't delivered because it doesn't follow MakeXYZ's messaging rules."
@@ -119,7 +121,8 @@ function resolve(
  */
 async function decideSubject(
   moderationCase: ModerationCase,
-  decision: 'approve' | 'block'
+  decision: 'approve' | 'block',
+  moderator: User
 ): Promise<{ type: string; uuid: string } | null> {
   if (!moderationCase.subjectType || !moderationCase.subjectId) return null
   if (moderationCase.subjectType === 'vendor_profile') {
@@ -135,6 +138,15 @@ async function decideSubject(
     if (decision === 'approve') await approveImage(image)
     else await rejectImage(image)
     return { type: 'vendor_image', uuid: image.uuid }
+  }
+  if (moderationCase.subjectType === 'quote') {
+    // Only a quote held at send has a decision to make; an outlier case
+    // (already sent) is resolved without touching the quote.
+    const quote = await Quote.find(moderationCase.subjectId)
+    if (!quote) return null
+    if (decision === 'approve') await completeHeldSend(quote, moderator.id)
+    else await returnHeldQuoteToDraft(quote)
+    return { type: 'quote', uuid: quote.uuid }
   }
   return null
 }
@@ -155,7 +167,7 @@ export async function approveCase(
     await deliverHeldMessage(message)
   }
 
-  const subject = await decideSubject(moderationCase, 'approve')
+  const subject = await decideSubject(moderationCase, 'approve', moderator)
 
   resolve(moderationCase, moderator, 'approved', note)
   applyLabel(moderationCase, label)
@@ -228,7 +240,7 @@ export async function blockCase(
     }
   }
 
-  const subject = await decideSubject(moderationCase, 'block')
+  const subject = await decideSubject(moderationCase, 'block', moderator)
   if (subject) resolution = 'blocked'
 
   resolve(moderationCase, moderator, resolution, note)

@@ -67,7 +67,7 @@ export default {
           tsType: "'system' | 'user'",
         },
         ['rejection_reason']: {
-          tsType: "'abandoned' | 'declined'",
+          tsType: "'abandoned' | 'declined' | 'superseded'",
         },
         ['shipping_method']: {
           tsType: "'free' | 'ups_2day' | 'ups_overnight' | 'international_expedited'",
@@ -360,6 +360,20 @@ export default {
         },
         ['status']: {
           tsType: "'pending_upload' | 'uploaded' | 'approved' | 'rejected' | 'review'",
+        },
+      },
+    },
+    ['quote_items']: {
+      columns: {
+        ['line_kind']: {
+          tsType: "'part' | 'service' | 'shipping'",
+        },
+      },
+    },
+    ['order_items']: {
+      columns: {
+        ['line_kind']: {
+          tsType: "'part' | 'service' | 'shipping'",
         },
       },
     },

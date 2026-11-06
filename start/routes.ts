@@ -355,6 +355,23 @@ router
           controllers.VendorManualProjects,
           'destroyFile',
         ])
+        // Manual quotes on those projects: drafts, revisions, sending
+        // (manual_quote_service.ts).
+        router.get('projects/:projectUuid/quotes', [controllers.VendorManualQuotes, 'index'])
+        router.post('projects/:projectUuid/quotes', [controllers.VendorManualQuotes, 'store'])
+        router.get('projects/:projectUuid/quotes/:uuid', [controllers.VendorManualQuotes, 'show'])
+        router.patch('projects/:projectUuid/quotes/:uuid', [
+          controllers.VendorManualQuotes,
+          'update',
+        ])
+        router.delete('projects/:projectUuid/quotes/:uuid', [
+          controllers.VendorManualQuotes,
+          'destroy',
+        ])
+        router.post('projects/:projectUuid/quotes/:uuid/send', [
+          controllers.VendorManualQuotes,
+          'send',
+        ])
 
         // Vendor-only controls over inquiries: pass on one, or block the
         // customer (also opens a moderation case).

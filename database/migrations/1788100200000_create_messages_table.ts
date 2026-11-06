@@ -47,6 +47,8 @@ export default class extends BaseSchema {
       table.enum('kind', ['text', 'system', 'quote_ref']).notNullable().defaultTo('text')
       table.string('ref_type', 40).nullable()
       table.integer('ref_id').unsigned().nullable()
+      // The referenced record's public uuid - what clients are given, never ref_id.
+      table.string('ref_uuid', 36).nullable()
       table.enum('channel', ['web', 'email', 'system']).notNullable()
       // Sanitized plain text. Messages are never edited after sending.
       table.text('body').notNullable()

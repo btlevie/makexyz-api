@@ -97,6 +97,12 @@ export type ScannedRoutes = {
     'vendor.vendor_manual_projects.add_files': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_manual_projects.download_file': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'fileUuid': ParamValue} }
     'vendor.vendor_manual_projects.destroy_file': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'fileUuid': ParamValue} }
+    'vendor.vendor_manual_quotes.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
+    'vendor.vendor_manual_quotes.store': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
+    'vendor.vendor_manual_quotes.show': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
+    'vendor.vendor_manual_quotes.update': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
+    'vendor.vendor_manual_quotes.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
+    'vendor.vendor_manual_quotes.send': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'vendor.vendor_conversations.decline': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_conversations.block_customer': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_quotes.needs_review': { paramsTuple?: []; params?: {} }
@@ -189,6 +195,8 @@ export type ScannedRoutes = {
     'vendor.vendor_manual_projects.index': { paramsTuple?: []; params?: {} }
     'vendor.vendor_manual_projects.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_manual_projects.download_file': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'fileUuid': ParamValue} }
+    'vendor.vendor_manual_quotes.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
+    'vendor.vendor_manual_quotes.show': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'admin.admin_quotes.needs_review': { paramsTuple?: []; params?: {} }
     'admin.admin_vendor_payouts.index': { paramsTuple?: []; params?: {} }
     'admin.admin_vendor_payouts.rates': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -245,6 +253,8 @@ export type ScannedRoutes = {
     'vendor.vendor_manual_projects.index': { paramsTuple?: []; params?: {} }
     'vendor.vendor_manual_projects.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_manual_projects.download_file': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'fileUuid': ParamValue} }
+    'vendor.vendor_manual_quotes.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
+    'vendor.vendor_manual_quotes.show': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'admin.admin_quotes.needs_review': { paramsTuple?: []; params?: {} }
     'admin.admin_vendor_payouts.index': { paramsTuple?: []; params?: {} }
     'admin.admin_vendor_payouts.rates': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -306,6 +316,8 @@ export type ScannedRoutes = {
     'vendor.vendor_profile.complete_image': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_manual_projects.store': { paramsTuple: [ParamValue]; params: {'conversationUuid': ParamValue} }
     'vendor.vendor_manual_projects.add_files': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'vendor.vendor_manual_quotes.store': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
+    'vendor.vendor_manual_quotes.send': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'vendor.vendor_conversations.decline': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_conversations.block_customer': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_quotes.split': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -351,6 +363,7 @@ export type ScannedRoutes = {
     'vendor.vendor_addresses.update': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_onboarding.update_profile': { paramsTuple?: []; params?: {} }
     'vendor.vendor_profile.update': { paramsTuple?: []; params?: {} }
+    'vendor.vendor_manual_quotes.update': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'admin.admin_vendor_payouts.update_vendor': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.review_capability': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'technology': ParamValue} }
     'admin.admin_vendor_profiles.set_service': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'service': ParamValue} }
@@ -363,6 +376,7 @@ export type ScannedRoutes = {
     'vendor.vendor_addresses.destroy': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_profile.destroy_image': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_manual_projects.destroy_file': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'fileUuid': ParamValue} }
+    'vendor.vendor_manual_quotes.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
   }
   PUT: {
     'vendor.vendor_onboarding.set_capabilities': { paramsTuple?: []; params?: {} }

@@ -479,7 +479,7 @@ export class MessageUrlSchema extends BaseModel {
 }
 
 export class MessageSchema extends BaseModel {
-  static $columns = ['blockReasonCode', 'body', 'channel', 'clientMessageId', 'contentHash', 'conversationId', 'createdAt', 'deliveredAt', 'id', 'kind', 'refId', 'refType', 'removedAt', 'senderCustomerId', 'senderParticipantId', 'senderVendorId', 'seq', 'status', 'updatedAt', 'userFacingReason', 'uuid'] as const
+  static $columns = ['blockReasonCode', 'body', 'channel', 'clientMessageId', 'contentHash', 'conversationId', 'createdAt', 'deliveredAt', 'id', 'kind', 'refId', 'refType', 'refUuid', 'removedAt', 'senderCustomerId', 'senderParticipantId', 'senderVendorId', 'seq', 'status', 'updatedAt', 'userFacingReason', 'uuid'] as const
   $columns = MessageSchema.$columns
   @column()
   declare blockReasonCode: string | null
@@ -505,6 +505,8 @@ export class MessageSchema extends BaseModel {
   declare refId: number | null
   @column()
   declare refType: string | null
+  @column()
+  declare refUuid: string | null
   @column.dateTime()
   declare removedAt: DateTime | null
   @column()
@@ -785,7 +787,7 @@ export class OrderFeeSchema extends BaseModel {
 }
 
 export class OrderItemSchema extends BaseModel {
-  static $columns = ['createdAt', 'description', 'id', 'itemType', 'orderId', 'projectFileId', 'quantity', 'total', 'unitPrice', 'updatedAt'] as const
+  static $columns = ['createdAt', 'description', 'id', 'itemType', 'lineKind', 'orderId', 'projectFileId', 'quantity', 'total', 'unitPrice', 'updatedAt'] as const
   $columns = OrderItemSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime | null
@@ -795,6 +797,8 @@ export class OrderItemSchema extends BaseModel {
   declare id: number
   @column()
   declare itemType: string | null
+  @column()
+  declare lineKind: 'part' | 'service' | 'shipping'
   @column()
   declare orderId: number | null
   @column()
@@ -1226,7 +1230,7 @@ export class QuoteFeeSchema extends BaseModel {
 }
 
 export class QuoteItemSchema extends BaseModel {
-  static $columns = ['createdAt', 'description', 'id', 'itemType', 'pricingConfigId', 'pricingSnapshot', 'projectFileId', 'quantity', 'quoteId', 'total', 'unitPrice', 'updatedAt'] as const
+  static $columns = ['createdAt', 'description', 'id', 'itemType', 'lineKind', 'materialId', 'pricingConfigId', 'pricingSnapshot', 'projectFileId', 'quantity', 'quoteId', 'total', 'unitPrice', 'updatedAt'] as const
   $columns = QuoteItemSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime | null
@@ -1236,6 +1240,10 @@ export class QuoteItemSchema extends BaseModel {
   declare id: number
   @column()
   declare itemType: string | null
+  @column()
+  declare lineKind: 'part' | 'service' | 'shipping'
+  @column()
+  declare materialId: number | null
   @column()
   declare pricingConfigId: number | null
   @column()
@@ -1255,16 +1263,20 @@ export class QuoteItemSchema extends BaseModel {
 }
 
 export class QuoteSchema extends BaseModel {
-  static $columns = ['addressId', 'createdAt', 'createdById', 'destinationCountry', 'generatedBy', 'id', 'notes', 'originQuoteId', 'productionTimeBusinessDays', 'productionTimeFeeAmount', 'projectId', 'rejectedAt', 'rejectionReason', 'reviewReason', 'revision', 'shippingFeeAmount', 'shippingMethod', 'status', 'stripeTaxCalculationId', 'subtotal', 'tax', 'total', 'updatedAt', 'uuid'] as const
+  static $columns = ['addressId', 'commissionRate', 'createdAt', 'createdById', 'destinationCountry', 'expiresAt', 'generatedBy', 'id', 'notes', 'originQuoteId', 'productionTimeBusinessDays', 'productionTimeFeeAmount', 'projectId', 'quotedDestinationCountry', 'quotedDestinationPostalCode', 'rejectedAt', 'rejectionReason', 'reviewReason', 'revision', 'sentAt', 'shippingFeeAmount', 'shippingMethod', 'status', 'stripeTaxCalculationId', 'subtotal', 'supersededByQuoteId', 'tax', 'total', 'updatedAt', 'uuid', 'vendorId'] as const
   $columns = QuoteSchema.$columns
   @column()
   declare addressId: number | null
+  @column()
+  declare commissionRate: string | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime | null
   @column()
   declare createdById: number | null
   @column()
   declare destinationCountry: string | null
+  @column.dateTime()
+  declare expiresAt: DateTime | null
   @column()
   declare generatedBy: 'system' | 'user'
   @column({ isPrimary: true })
@@ -1279,14 +1291,20 @@ export class QuoteSchema extends BaseModel {
   declare productionTimeFeeAmount: string | null
   @column()
   declare projectId: number | null
+  @column()
+  declare quotedDestinationCountry: string | null
+  @column()
+  declare quotedDestinationPostalCode: string | null
   @column.dateTime()
   declare rejectedAt: DateTime | null
   @column()
-  declare rejectionReason: 'abandoned' | 'declined' | null
+  declare rejectionReason: 'abandoned' | 'declined' | 'superseded' | null
   @column()
   declare reviewReason: string | null
   @column()
   declare revision: number
+  @column.dateTime()
+  declare sentAt: DateTime | null
   @column()
   declare shippingFeeAmount: string | null
   @column()
@@ -1298,6 +1316,8 @@ export class QuoteSchema extends BaseModel {
   @column()
   declare subtotal: string
   @column()
+  declare supersededByQuoteId: number | null
+  @column()
   declare tax: string
   @column()
   declare total: string
@@ -1305,6 +1325,8 @@ export class QuoteSchema extends BaseModel {
   declare updatedAt: DateTime | null
   @column()
   declare uuid: string
+  @column()
+  declare vendorId: number | null
 }
 
 export class RateLimitSchema extends BaseModel {

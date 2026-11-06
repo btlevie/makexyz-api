@@ -170,6 +170,14 @@ export interface ApiDefinition {
       downloadFile: typeof routes['vendor.vendor_manual_projects.download_file']
       destroyFile: typeof routes['vendor.vendor_manual_projects.destroy_file']
     }
+    vendorManualQuotes: {
+      index: typeof routes['vendor.vendor_manual_quotes.index']
+      store: typeof routes['vendor.vendor_manual_quotes.store']
+      show: typeof routes['vendor.vendor_manual_quotes.show']
+      update: typeof routes['vendor.vendor_manual_quotes.update']
+      destroy: typeof routes['vendor.vendor_manual_quotes.destroy']
+      send: typeof routes['vendor.vendor_manual_quotes.send']
+    }
     vendorConversations: {
       decline: typeof routes['vendor.vendor_conversations.decline']
       blockCustomer: typeof routes['vendor.vendor_conversations.block_customer']

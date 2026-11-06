@@ -455,7 +455,7 @@ export async function deliverHeldMessage(
 export async function postSystemMessage(
   conversation: Conversation,
   body: string,
-  ref?: { kind: 'quote_ref'; type: string; id: number }
+  ref?: { kind: 'quote_ref'; type: string; id: number; uuid: string }
 ): Promise<Message> {
   const now = DateTime.now()
   const message = await db.transaction(async (trx) => {
@@ -469,6 +469,7 @@ export async function postSystemMessage(
         kind: ref?.kind ?? 'system',
         refType: ref?.type ?? null,
         refId: ref?.id ?? null,
+        refUuid: ref?.uuid ?? null,
         channel: 'system',
         body,
         status: 'delivered',

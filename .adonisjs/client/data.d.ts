@@ -14,6 +14,7 @@ import type CustomerTransformer from '#transformers/customer_transformer'
 import type InstantQuoteFileTransformer from '#transformers/instant_quote_file_transformer'
 import type InvitationTransformer from '#transformers/invitation_transformer'
 import type ManualProjectTransformer from '#transformers/manual_project_transformer'
+import type ManualQuoteTransformer from '#transformers/manual_quote_transformer'
 import type MaterialCatalogTransformer from '#transformers/material_catalog_transformer'
 import type MessageAttachmentTransformer from '#transformers/message_attachment_transformer'
 import type MessageTransformer from '#transformers/message_transformer'
@@ -78,6 +79,10 @@ export namespace Data {
   export type ManualProject = InferData<ManualProjectTransformer>
   export namespace ManualProject {
     export type Variants = InferVariants<ManualProjectTransformer>
+  }
+  export type ManualQuote = InferData<ManualQuoteTransformer>
+  export namespace ManualQuote {
+    export type Variants = InferVariants<ManualQuoteTransformer>
   }
   export type MaterialCatalog = InferData<MaterialCatalogTransformer>
   export namespace MaterialCatalog {

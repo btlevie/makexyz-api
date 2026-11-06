@@ -185,6 +185,12 @@ export default await Env.create(new URL('../', import.meta.url), {
   | both providers, so none of these are needed there.
   */
   PAYOUT_DEFAULT_HOLD_DAYS: Env.schema.number.optional(),
+  // The platform's commission on manual quotes, as a percent of the
+  // part/service lines (shipping is exempt), e.g. 15.00. Snapshotted onto
+  // each quote when it's sent. The default lives in code
+  // (manual_quote_service.ts#commissionRate) so an unset variable can never
+  // mean zero.
+  MANUAL_QUOTE_COMMISSION_RATE: Env.schema.string.optional(),
   VENDOR_PAYOUT_ONBOARDING_RETURN_URL: Env.schema.string.optionalWhen(
     () => process.env.NODE_ENV !== 'production'
   ),

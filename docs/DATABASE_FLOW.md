@@ -189,6 +189,15 @@ tax recomputed. Automatic requotes (a material change, a newly sliced part) keep
 the quantities from the latest revision, and a part quoted for the first time
 starts at one.
 
+### Manual quotes
+
+A manual project's quotes are written by its vendor (`quotes.vendor_id`), not priced by the engine (see `docs/plans/manual_quotes.md`, section 4):
+
+* Lines are freeform: `quote_items.line_kind` is `part`, `service` or `shipping`, each with a description, quantity and unit price, and optionally a project file and a material. `subtotal` is the part and service lines, `shipping_fee_amount` the shipping line, and `total` their sum plus tax.
+* A draft is the vendor's own and never shown to the customer. The project has one lineage; each new draft after a send is the next revision, with `origin_quote_id` set to the root.
+* Sending sets `sent_at`, `expires_at` (the vendor's choice, at most 90 days), the `commission_rate` snapshot, and `quoted_destination_country` / `quoted_destination_postal_code`, which the customer's address must match later. The previous sent revision becomes `rejected` with `rejection_reason = 'superseded'` and `superseded_by_quote_id`, so only one is ever `sent`. A quote whose text a moderator must check waits as `needs_review` (`review_reason = 'moderation'`).
+* A sent quote past `expires_at` becomes `rejected` / `abandoned`.
+
 ---
 
 ## Quote Items
@@ -209,6 +218,8 @@ Quote items are associated with project files and contain:
 * Total
 * The pricing configuration used
 * A pricing snapshot
+
+`line_kind` (`part`, `service`, `shipping`) is always `part` for instant quotes. On manual quotes, `shipping` lines carry no commission. Order items copy it, so a payout can be computed from the order alone.
 
 Unit price is a rounded, display-oriented figure. Because it is rounded before
 being multiplied out, `unit price × quantity` does not always equal `total` — the

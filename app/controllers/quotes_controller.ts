@@ -36,6 +36,14 @@ import { isServiceableCountry } from '#services/serviceable_country_service'
 import { isStaff, resolveProjectAsStaffOrOwner } from '#services/project_grant_service'
 import { attachLeadCustomer } from '#services/lead_customer_service'
 
+/**
+ * Configuring, accepting and paying for a manufacturer's custom quote is
+ * manual-quote Steps 4-5 (docs/plans/manual_quotes.md). Until then these
+ * instant-quote endpoints refuse manual projects, so a custom quote can never
+ * go through instant-quote pricing, routing or checkout.
+ */
+const MANUAL_QUOTE_NOT_YET = "Custom quotes from a manufacturer can't be configured here yet"
+
 export default class QuotesController {
   /**
    * Every quote for a project a customer/staff should see - one per lineage
@@ -56,6 +64,11 @@ export default class QuotesController {
 
     const quotes = await Quote.query()
       .where('projectId', project.id)
+      // A manual project's drafts and held quotes are the vendor's own
+      // working copies - the customer only ever sees what was sent.
+      .if(project.source === 'manual', (query) =>
+        query.whereIn('status', ['sent', 'accepted', 'rejected'])
+      )
       .preload('items', (q) => q.preload('projectFile'))
       .preload('address')
 
@@ -90,6 +103,9 @@ export default class QuotesController {
     const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
     if (!project) {
       return response.notFound({ error: 'Project not found' })
+    }
+    if (project.source === 'manual') {
+      return response.conflict({ error: MANUAL_QUOTE_NOT_YET })
     }
 
     const quote = await Quote.query()
@@ -234,6 +250,9 @@ export default class QuotesController {
     if (!project) {
       return response.notFound({ error: 'Project not found' })
     }
+    if (project.source === 'manual') {
+      return response.conflict({ error: MANUAL_QUOTE_NOT_YET })
+    }
 
     if (!project.customerId && !staff && !email) {
       return response.unprocessableEntity({
@@ -347,6 +366,9 @@ export default class QuotesController {
     if (!project) {
       return response.notFound({ error: 'Project not found' })
     }
+    if (project.source === 'manual') {
+      return response.conflict({ error: MANUAL_QUOTE_NOT_YET })
+    }
 
     const quote = await Quote.query()
       .where('uuid', params.uuid)
@@ -408,6 +430,9 @@ export default class QuotesController {
     const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
     if (!project) {
       return response.notFound({ error: 'Project not found' })
+    }
+    if (project.source === 'manual') {
+      return response.conflict({ error: MANUAL_QUOTE_NOT_YET })
     }
 
     const quote = await Quote.query()

@@ -36,7 +36,8 @@ export default class MessageTransformer extends BaseTransformer<Message> {
       removed,
       status: mine ? message.status : removed ? 'removed' : 'delivered',
       reason: mine && message.status === 'blocked' ? message.userFacingReason : null,
-      ref: message.refType ? { type: message.refType, id: message.refId } : null,
+      // The referenced record by its public uuid (e.g. a quote_ref's quote) - never the internal id.
+      ref: message.refType ? { type: message.refType, uuid: message.refUuid } : null,
       links: hidden
         ? []
         : (message.urls ?? []).map((url) => ({

@@ -1,4 +1,4 @@
-> Approved plan. **Steps 1 (vendor profiles, geocoding and search) and 2 (manual projects from inquiries) are implemented**; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2. Companion plan: [messaging_moderation.md](./messaging_moderation.md).
+> Approved plan. **Steps 1 (vendor profiles, geocoding and search), 2 (manual projects from inquiries) and 3 (quote authoring and sending) are implemented**; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2. Companion plan: [messaging_moderation.md](./messaging_moderation.md).
 
 # Manual quotes: inquiry → vendor quote → order
 
@@ -593,3 +593,19 @@ Where the build differs from the plan text above:
 - **Staff access.** `isStaff` lets every active vendor reach any project, which suits the white-label instant-quote pool. For a manual project, staff access (`project_grant_service.ts` `staffCanReach`) is now limited to admins and the project's own vendor. It covers project files, quotes, checkout and the order endpoints.
 - **Instant-quote endpoints refuse manual projects** with a 409: uploading into one, changing a file's technology, material or colour, auto-quoting, and email capture.
 - No system message is posted when a project is created. The customer first hears about it from Step 3's `quote_ref` message.
+
+### Step 3 (done, 2026-11-05)
+
+Built as planned: drafts, freeform lines with integer-cent totals, sending with the vendor eligibility re-check, the line rules, moderation of the notes and line descriptions, the commission snapshot, supersede on the next revision, `quote_ref` thread messages, outlier cases and the hourly `ExpireManualQuotes` job. Endpoints are under `/v1/vendor/projects/:projectUuid/quotes`: list, create a draft, show, edit a draft, delete a draft, and `POST …/:uuid/send` with an optional `{ expiresInDays }`.
+
+Where the build differs from the plan text above:
+- **Expiry is chosen at send**, not on the draft: `expiresInDays` is passed to the send call.
+- **One lineage per manual project, one draft at a time.** A new draft is refused while one is open or held, and once the project has an accepted quote.
+- **Text a person must check holds the send.** Plan rule 3 only covered blocks. If moderation returns review or escalate (or the vendor is restricted), the quote waits as `needs_review` / `review_reason = 'moderation'`, with a `quote` case. A moderator approving the case finishes the send. Blocking it returns the quote to a draft (`review_reason = 'moderation_blocked'`). The validity window runs from the vendor's send; an approval never leaves less than a day.
+- **Totals.** `subtotal` is the part and service lines, `shipping_fee_amount` the shipping line, `tax` is `0.00` until Step 4's configure, and `total` = subtotal + shipping + tax. That's the same meaning as on instant quotes.
+- **Commission rate.** It's read from `MANUAL_QUOTE_COMMISSION_RATE` (a percent, e.g. `15.00`), with a `15.00` default in `config/manual_quotes.ts`. The vendor's quote view shows the rate and the expected payout, worked out per line in cents the way Step 5's payout will be. The customer never sees either.
+- **Thread references use uuids.** `messages.ref_uuid` was added, and the message API now returns `ref: { type, uuid }` instead of the internal id.
+- **An expired quote** moves the project back from `quoted` to `draft`.
+- **Customer side, until Steps 4-5.** The customer quote list shows a manual project's sent, accepted and rejected quotes only, never drafts or held quotes. The instant-quote configure, quantities, accept and production-time endpoints return 409 for manual projects, and the pay and PayPal-order endpoints return 404, so a custom quote can't reach instant-quote pricing, routing or checkout. Step 4 replaces the configure guard with the manual branch, and Step 5 the checkout guard.
+- `order_items.line_kind` is in place for Step 5's payout.
+- Outlier thresholds live in `config/manual_quotes.ts`: a total over 25,000.00, a bulk (1,000 or more units) unit price under 0.05, shipping over 50% of the subtotal, and a 10x jump between revisions in either direction.

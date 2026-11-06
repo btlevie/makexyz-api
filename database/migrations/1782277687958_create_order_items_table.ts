@@ -10,6 +10,9 @@ export default class extends BaseSchema {
       table.integer('project_file_id').unsigned().references('id').inTable('project_files').onDelete('SET NULL')
       table.string('item_type')
       table.text('description').nullable()
+      // Copied from the quote line - the manual payout is computed from this
+      // immutable order data (shipping lines carry no commission).
+      table.enum('line_kind', ['part', 'service', 'shipping']).notNullable().defaultTo('part')
       table.decimal('unit_price', 12, 2).notNullable()
       table.integer('quantity').notNullable()
       table.decimal('total', 12, 2).notNullable()

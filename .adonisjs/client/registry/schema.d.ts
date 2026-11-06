@@ -1123,6 +1123,78 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_manual_projects_controller').default['destroyFile']>>>
     }
   }
+  'vendor.vendor_manual_quotes.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/vendor/projects/:projectUuid/quotes'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { projectUuid: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_manual_quotes_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_manual_quotes_controller').default['index']>>>
+    }
+  }
+  'vendor.vendor_manual_quotes.store': {
+    methods: ["POST"]
+    pattern: '/v1/vendor/projects/:projectUuid/quotes'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/manual_quote').createManualQuoteValidator)>>
+      paramsTuple: [ParamValue]
+      params: { projectUuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/manual_quote').createManualQuoteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_manual_quotes_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_manual_quotes_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'vendor.vendor_manual_quotes.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/vendor/projects/:projectUuid/quotes/:uuid'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { projectUuid: ParamValue; uuid: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_manual_quotes_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_manual_quotes_controller').default['show']>>>
+    }
+  }
+  'vendor.vendor_manual_quotes.update': {
+    methods: ["PATCH"]
+    pattern: '/v1/vendor/projects/:projectUuid/quotes/:uuid'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/manual_quote').updateManualQuoteValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { projectUuid: ParamValue; uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/manual_quote').updateManualQuoteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_manual_quotes_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_manual_quotes_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'vendor.vendor_manual_quotes.destroy': {
+    methods: ["DELETE"]
+    pattern: '/v1/vendor/projects/:projectUuid/quotes/:uuid'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { projectUuid: ParamValue; uuid: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_manual_quotes_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_manual_quotes_controller').default['destroy']>>>
+    }
+  }
+  'vendor.vendor_manual_quotes.send': {
+    methods: ["POST"]
+    pattern: '/v1/vendor/projects/:projectUuid/quotes/:uuid/send'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/manual_quote').sendManualQuoteValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { projectUuid: ParamValue; uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/manual_quote').sendManualQuoteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_manual_quotes_controller').default['send']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_manual_quotes_controller').default['send']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'vendor.vendor_conversations.decline': {
     methods: ["POST"]
     pattern: '/v1/vendor/conversations/:uuid/decline'
