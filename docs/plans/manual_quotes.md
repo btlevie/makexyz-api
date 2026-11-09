@@ -1,4 +1,4 @@
-> Approved plan. **Steps 1 (vendor profiles, geocoding and search), 2 (manual projects from inquiries) and 3 (quote authoring and sending) are implemented**; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2. Companion plan: [messaging_moderation.md](./messaging_moderation.md).
+> Approved plan. **Steps 1–4 (vendor profiles and search, manual projects, quote authoring and sending, and the customer side) are implemented**; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2. Companion plan: [messaging_moderation.md](./messaging_moderation.md).
 
 # Manual quotes: inquiry → vendor quote → order
 
@@ -609,3 +609,19 @@ Where the build differs from the plan text above:
 - **Customer side, until Steps 4-5.** The customer quote list shows a manual project's sent, accepted and rejected quotes only, never drafts or held quotes. The instant-quote configure, quantities, accept and production-time endpoints return 409 for manual projects, and the pay and PayPal-order endpoints return 404, so a custom quote can't reach instant-quote pricing, routing or checkout. Step 4 replaces the configure guard with the manual branch, and Step 5 the checkout guard.
 - `order_items.line_kind` is in place for Step 5's payout.
 - Outlier thresholds live in `config/manual_quotes.ts`: a total over 25,000.00, a bulk (1,000 or more units) unit price under 0.05, shipping over 50% of the subtotal, and a 10x jump between revisions in either direction.
+
+### Step 4 (done, 2026-11-05)
+
+Built as planned:
+- **Viewing.** The quote list (and a new `GET /v1/projects/:projectUuid/quotes/:uuid`) shows the customer a manual project's sent, accepted and rejected quotes. `QuoteTransformer` gains a `manual` block (the vendor's display name and profile slug, notes, `sentAt`, `expiresAt`, the quoted destination, the rejection reason) and `lineKind` on every line. The commission and payout are never included.
+- **Configure** branches on `project.source`. For a manual quote it takes a saved address or a new one, checks it against the quoted country and postal code (a 422 that asks for a re-quote), and computes tax on the vendor's lines.
+- **Decline:** `PATCH /v1/projects/:projectUuid/quotes/:uuid/decline` with an optional `{ reason }`.
+
+Where the build differs from the plan text above:
+- **Configure updates the sent quote in place** rather than writing a new revision as instant quotes do. The price lines are the vendor's and don't change, and a customer-made revision would race the vendor's own. The address and tax are re-checked under a row lock, so a quote the vendor superseded meanwhile is refused.
+- **Postal codes** are compared ignoring case, spaces and dashes; a US ZIP+4 matches on its first 5 digits.
+- **Shipping tax.** Shipping lines are sent to Stripe Tax with the shipping tax code `txcd_92010001`. Part and service lines use the account's default tax code.
+- **Configure and decline are the project customer's alone.** The project's vendor and admins can still view the quotes, but get a 403 for these. Someone else's project is a 404, now returned before the body is validated (instant quotes too).
+- **The decline reason is moderated.** It's posted as the customer's own message, so it can't be used to slip contact details past moderation. A blocked reason doesn't undo the decline. The thread also gets a `quote_ref` note, and the project goes back to `draft`.
+- **An expired or superseded quote** can't be configured (409), even before ExpireManualQuotes has run.
+- **Still refused for manual quotes:** the instant-quote accept, quantities and production-time endpoints (409; paying accepts a manual quote in Step 5), and pay / PayPal-order (404 until Step 5).

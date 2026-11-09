@@ -1,9 +1,17 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import type Quote from '#models/quote'
+import Vendor from '#models/vendor'
 import AddressTransformer from '#transformers/address_transformer'
 
+/**
+ * A quote as the customer sees it. Manual quotes (written by a vendor - see
+ * manual_quote_service.ts) also carry the vendor's public name and profile,
+ * when it was sent and until when it's valid, and where the vendor priced
+ * shipping to. Never the commission or the vendor's payout.
+ */
 export default class QuoteTransformer extends BaseTransformer<Quote> {
   async toObject() {
+    const vendor = this.resource.vendorId ? await Vendor.find(this.resource.vendorId) : null
     return {
       uuid: this.resource.uuid,
       status: this.resource.status,
@@ -21,6 +29,19 @@ export default class QuoteTransformer extends BaseTransformer<Quote> {
       shippingFeeAmount: this.resource.shippingFeeAmount,
       productionTimeBusinessDays: this.resource.productionTimeBusinessDays,
       productionTimeFeeAmount: this.resource.productionTimeFeeAmount,
+      manual: vendor
+        ? {
+            vendor: { displayName: vendor.displayName, profileSlug: vendor.profileSlug },
+            notes: this.resource.notes,
+            sentAt: this.resource.sentAt,
+            expiresAt: this.resource.expiresAt,
+            quotedDestination: {
+              country: this.resource.quotedDestinationCountry,
+              postalCode: this.resource.quotedDestinationPostalCode,
+            },
+            rejectionReason: this.resource.rejectionReason,
+          }
+        : null,
       shippingAddress: this.resource.address
         ? await AddressTransformer.transform(this.resource.address)
         : null,
@@ -29,6 +50,8 @@ export default class QuoteTransformer extends BaseTransformer<Quote> {
         // projectFile preloaded; null only for a line with no file.
         projectFileUuid: item.projectFile?.uuid ?? null,
         itemType: item.itemType,
+        // 'part' | 'service' | 'shipping' - always 'part' on instant quotes.
+        lineKind: item.lineKind,
         description: item.description,
         quantity: item.quantity,
         unitPrice: item.unitPrice,

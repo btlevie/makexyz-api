@@ -41,7 +41,11 @@ import Quote from '#models/quote'
 import QuoteItem from '#models/quote_item'
 import type Vendor from '#models/vendor'
 import { moderateContent, supersedeOpenCases } from '#services/content_moderation_service'
-import { postSystemMessage } from '#services/message_service'
+import { postSystemMessage, submitMessage } from '#services/message_service'
+import ConversationParticipant from '#models/conversation_participant'
+import Address from '#models/address'
+import { createAddress } from '#services/address_service'
+import { getTaxCalculator, type TaxLineItem } from '#services/tax_calculator_service'
 import { fromCents, toCents } from '#services/payout_calculation_service'
 import { hasCurrentAgreement } from '#services/vendor_onboarding_service'
 import { isPayoutMethodReady } from '#services/vendor_payout_method_service'
@@ -668,4 +672,245 @@ export async function expireManualQuotes(now = DateTime.now()): Promise<number> 
     }
   }
   return expired
+}
+
+/* ------------------------------------------------------------------------ */
+/* The customer's side (Step 4)                                               */
+/* ------------------------------------------------------------------------ */
+
+/** Stripe Tax's product tax code for shipping charges. */
+export const SHIPPING_TAX_CODE = 'txcd_92010001'
+
+/** Postal codes compared loosely: case, spaces and dashes ignored; US ZIP+4 by its first 5 digits. */
+export function normalizePostalCode(country: string, postalCode: string): string {
+  const compact = postalCode.toUpperCase().replace(/[\s-]/g, '')
+  return country.toUpperCase() === 'US' ? compact.slice(0, 5) : compact
+}
+
+/** Whether a shipping address is where the vendor priced shipping to. Pure. */
+export function addressMatchesQuote(
+  quote: Pick<Quote, 'quotedDestinationCountry' | 'quotedDestinationPostalCode'>,
+  address: { country: string; postalCode: string }
+): boolean {
+  if (!quote.quotedDestinationCountry) return true
+  if (address.country.toUpperCase() !== quote.quotedDestinationCountry.toUpperCase()) return false
+  if (!quote.quotedDestinationPostalCode) return true
+  return (
+    normalizePostalCode(address.country, address.postalCode) ===
+    normalizePostalCode(quote.quotedDestinationCountry, quote.quotedDestinationPostalCode)
+  )
+}
+
+/** A sent quote the customer can still act on (not superseded, declined or past its expiry). */
+function assertOpenForCustomer(quote: Quote) {
+  if (quote.status !== 'sent') {
+    throw new ManualQuoteError(
+      quote.status === 'rejected' && quote.rejectionReason === 'superseded'
+        ? 'The manufacturer has replaced this quote - see the latest one.'
+        : 'This quote is no longer open.',
+      409
+    )
+  }
+  if (quote.expiresAt && quote.expiresAt <= DateTime.now()) {
+    throw new ManualQuoteError('This quote has expired - ask the manufacturer for a new one.', 409)
+  }
+}
+
+export type ManualAddressInput =
+  | { mode: 'existing'; addressUuid: string }
+  | {
+      mode: 'new'
+      recipientName: string
+      line1: string
+      line2?: string | null
+      city: string
+      state?: string | null
+      postalCode: string
+      label?: string | null
+    }
+
+/**
+ * Sets the shipping address on a sent manual quote and computes its tax on
+ * the vendor's lines (shipping lines with the shipping tax code). The
+ * address must be in the quoted country, and in the quoted postal code where
+ * the vendor gave one - otherwise the vendor has to re-quote. Updates the
+ * quote in place: its price lines are the vendor's and don't change, and a
+ * new revision here would race the vendor's own revisions. There's no
+ * production-time tier or platform shipping method; those stay null.
+ */
+export async function configureManualQuote(
+  project: Project,
+  quote: Quote,
+  input: { address: ManualAddressInput; destinationCountry?: string | null }
+): Promise<Quote> {
+  assertOpenForCustomer(quote)
+  const country = quote.quotedDestinationCountry ?? input.destinationCountry?.toUpperCase()
+  if (!country) {
+    throw new ManualQuoteError('This quote has no destination country.', 409)
+  }
+  if (input.destinationCountry && input.destinationCountry.toUpperCase() !== country) {
+    throw new ManualQuoteError(
+      `This quote was priced for shipping to ${country} - ask the manufacturer to re-quote for this address.`
+    )
+  }
+
+  let existing: Address | null = null
+  let destination: {
+    line1: string
+    line2: string | null
+    city: string
+    state: string | null
+    postalCode: string
+  }
+  if (input.address.mode === 'existing') {
+    existing = await Address.query()
+      .where('uuid', input.address.addressUuid)
+      .where('ownerType', 'customer')
+      .where('customerId', project.customerId ?? -1)
+      .first()
+    if (!existing) {
+      throw new ManualQuoteError(`Address ${input.address.addressUuid} not found`)
+    }
+    if (existing.country.toUpperCase() !== country) {
+      throw new ManualQuoteError(
+        `This quote was priced for shipping to ${country} - ask the manufacturer to re-quote for this address.`
+      )
+    }
+    destination = {
+      line1: existing.line1,
+      line2: existing.line2,
+      city: existing.city,
+      state: existing.state,
+      postalCode: existing.postalCode,
+    }
+  } else {
+    destination = {
+      line1: input.address.line1,
+      line2: input.address.line2 ?? null,
+      city: input.address.city,
+      state: input.address.state ?? null,
+      postalCode: input.address.postalCode,
+    }
+  }
+
+  if (!addressMatchesQuote(quote, { country, postalCode: destination.postalCode })) {
+    throw new ManualQuoteError(
+      'This quote was priced for shipping to a different postal code - ask the manufacturer to re-quote for this address.'
+    )
+  }
+
+  await quote.load('items')
+  const lineItems: TaxLineItem[] = quote.items
+    .slice()
+    .sort((a, b) => a.id - b.id)
+    .map((item, index) => ({
+      description: `${item.lineKind} ${index + 1}`,
+      amount: toCents(item.total) / 100,
+      ...(item.lineKind === 'shipping' ? { taxCode: SHIPPING_TAX_CODE } : {}),
+    }))
+  const { calculationId, taxAmount } = await getTaxCalculator().calculate({
+    destinationCountry: country,
+    destinationAddress: destination,
+    lineItems,
+  })
+  const taxCents = Math.round(taxAmount * 100)
+
+  await db.transaction(async (trx) => {
+    let addressId = existing?.id ?? null
+    if (input.address.mode === 'new') {
+      const created = await createAddress(
+        {
+          ownerType: 'customer',
+          customerId: project.customerId ?? null,
+          label: input.address.label ?? null,
+          recipientName: input.address.recipientName,
+          line1: destination.line1,
+          line2: destination.line2,
+          city: destination.city,
+          state: destination.state,
+          postalCode: destination.postalCode,
+          country,
+        },
+        trx
+      )
+      addressId = created.id
+    }
+    // Re-checked under the lock: the vendor may have superseded it meanwhile.
+    const locked = await Quote.query({ client: trx })
+      .where('id', quote.id)
+      .forUpdate()
+      .firstOrFail()
+    assertOpenForCustomer(locked)
+    quote.useTransaction(trx)
+    quote.merge({
+      addressId,
+      destinationCountry: country,
+      shippingMethod: null,
+      productionTimeBusinessDays: null,
+      productionTimeFeeAmount: null,
+      tax: fromCents(taxCents),
+      total: fromCents(toCents(quote.subtotal) + toCents(quote.shippingFeeAmount) + taxCents),
+      stripeTaxCalculationId: calculationId,
+    })
+    await quote.save()
+  })
+  return quote
+}
+
+/**
+ * The customer turns a sent quote down. The thread gets a note, and the
+ * optional reason is sent as the customer's own message - moderated like any
+ * other, never posted unchecked as a system note. The project goes back to
+ * draft, so the vendor can send a new revision.
+ */
+export async function declineManualQuote(
+  project: Project,
+  quote: Quote,
+  reason?: string | null
+): Promise<Quote> {
+  if (quote.status !== 'sent') {
+    throw new ManualQuoteError('Only an open quote can be declined.', 409)
+  }
+  const now = DateTime.now()
+  await db.transaction(async (trx) => {
+    const locked = await Quote.query({ client: trx })
+      .where('id', quote.id)
+      .forUpdate()
+      .firstOrFail()
+    if (locked.status !== 'sent') {
+      throw new ManualQuoteError('Only an open quote can be declined.', 409)
+    }
+    quote.useTransaction(trx)
+    quote.merge({ status: 'rejected', rejectionReason: 'declined', rejectedAt: now })
+    await quote.save()
+    project.useTransaction(trx)
+    if (project.status === 'quoted') {
+      project.status = 'draft'
+      await project.save()
+    }
+  })
+
+  await postQuoteMessage(project, quote, `The customer declined quote #${quote.revision}.`)
+  if (reason?.trim() && project.conversationId) {
+    try {
+      const conversation = await Conversation.findOrFail(project.conversationId)
+      const participant = await ConversationParticipant.query()
+        .where('conversationId', conversation.id)
+        .where('role', 'customer')
+        .firstOrFail()
+      await submitMessage({
+        conversation,
+        participant,
+        body: reason.trim(),
+        clientMessageId: `decline-${quote.uuid}`,
+      })
+    } catch (error) {
+      // The decline stands; the reason is best effort (e.g. a closed thread).
+      logger.warn(
+        { quoteUuid: quote.uuid, error: String(error) },
+        'Could not post the decline reason'
+      )
+    }
+  }
+  return quote
 }

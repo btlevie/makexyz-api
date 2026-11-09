@@ -32,6 +32,8 @@ export type ScannedRoutes = {
     'projects.project_files.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.quotes.store': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
     'projects.quotes.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
+    'projects.quotes.show': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
+    'projects.quotes.decline': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.production_time_options': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.configure': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.update_quantities': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
@@ -170,6 +172,7 @@ export type ScannedRoutes = {
     'profile.addresses.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.project_files.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.quotes.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
+    'projects.quotes.show': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.production_time_options': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.orders.show': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
     'serviceable_countries.index': { paramsTuple?: []; params?: {} }
@@ -228,6 +231,7 @@ export type ScannedRoutes = {
     'profile.addresses.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.project_files.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.quotes.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
+    'projects.quotes.show': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.production_time_options': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.orders.show': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
     'serviceable_countries.index': { paramsTuple?: []; params?: {} }
@@ -354,6 +358,7 @@ export type ScannedRoutes = {
     'projects.project_files.update_color': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.project_files.update_slicing_result': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.project_files.update_slicing_progress': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'projects.quotes.decline': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.configure': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.update_quantities': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.accept': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }

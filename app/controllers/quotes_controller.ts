@@ -12,6 +12,15 @@ import {
   createQuoteValidator,
   updateQuoteQuantitiesValidator,
 } from '#validators/quote'
+import {
+  configureManualQuoteValidator,
+  declineManualQuoteValidator,
+} from '#validators/manual_quote'
+import {
+  configureManualQuote,
+  declineManualQuote,
+  ManualQuoteError,
+} from '#services/manual_quote_service'
 import type { FdmPricingResult } from '#services/fdm_pricing_calculator'
 import { getActiveFdmConfig, PricingConfigurationError } from '#services/pricing_config_service'
 import {
@@ -33,16 +42,38 @@ import {
   listProductionTimeOptions,
 } from '#services/production_time_service'
 import { isServiceableCountry } from '#services/serviceable_country_service'
-import { isStaff, resolveProjectAsStaffOrOwner } from '#services/project_grant_service'
+import {
+  isStaff,
+  resolveProjectAsStaffOrOwner,
+  staffCanReach,
+} from '#services/project_grant_service'
 import { attachLeadCustomer } from '#services/lead_customer_service'
 
 /**
- * Configuring, accepting and paying for a manufacturer's custom quote is
- * manual-quote Steps 4-5 (docs/plans/manual_quotes.md). Until then these
- * instant-quote endpoints refuse manual projects, so a custom quote can never
- * go through instant-quote pricing, routing or checkout.
+ * A manufacturer's custom quote (docs/plans/manual_quotes.md) is priced by its
+ * vendor and accepted by paying for it (Step 5), so the instant-quote
+ * production-time, quantity and accept endpoints don't apply to it.
  */
-const MANUAL_QUOTE_NOT_YET = "Custom quotes from a manufacturer can't be configured here yet"
+const NOT_FOR_MANUAL_QUOTES = "This doesn't apply to a manufacturer's custom quote"
+
+/** Statuses of a manual project's quotes its customer may see - never a draft or a held quote. */
+const CUSTOMER_VISIBLE_MANUAL_STATUSES: Quote['status'][] = ['sent', 'accepted', 'rejected']
+
+/** Maps a ManualQuoteError to its response (named helpers, which the typed API client understands). */
+function manualQuoteErrorResponse(response: HttpContext['response'], error: ManualQuoteError) {
+  const body = { error: error.message }
+  if (error.status === 404) return response.notFound(body)
+  if (error.status === 409) return response.conflict(body)
+  return response.unprocessableEntity(body)
+}
+
+/** Whether the caller is the project's own customer (manual quote actions are theirs alone). */
+async function isProjectCustomer(ctx: HttpContext, project: Project): Promise<boolean> {
+  const user = ctx.auth.user
+  if (!user || !project.customerId) return false
+  const customer = await Customer.findBy('userId', user.id)
+  return customer?.id === project.customerId
+}
 
 export default class QuotesController {
   /**
@@ -67,7 +98,7 @@ export default class QuotesController {
       // A manual project's drafts and held quotes are the vendor's own
       // working copies - the customer only ever sees what was sent.
       .if(project.source === 'manual', (query) =>
-        query.whereIn('status', ['sent', 'accepted', 'rejected'])
+        query.whereIn('status', CUSTOMER_VISIBLE_MANUAL_STATUSES)
       )
       .preload('items', (q) => q.preload('projectFile'))
       .preload('address')
@@ -105,7 +136,7 @@ export default class QuotesController {
       return response.notFound({ error: 'Project not found' })
     }
     if (project.source === 'manual') {
-      return response.conflict({ error: MANUAL_QUOTE_NOT_YET })
+      return response.conflict({ error: NOT_FOR_MANUAL_QUOTES })
     }
 
     const quote = await Quote.query()
@@ -229,6 +260,17 @@ export default class QuotesController {
    */
   async configure(ctx: HttpContext) {
     const { params, request, response, serialize } = ctx
+
+    // Resolved before the body is validated, so someone else's project is a
+    // 404 whatever they send, and a manual project gets its own body.
+    const reached = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    if (!reached) {
+      return response.notFound({ error: 'Project not found' })
+    }
+    if (reached.source === 'manual') {
+      return this.configureManual(ctx, reached)
+    }
+
     const {
       destinationCountry,
       shippingMethod,
@@ -246,13 +288,7 @@ export default class QuotesController {
     } = await request.validateUsing(configureQuoteValidator)
 
     const staff = await isStaff(ctx)
-    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
-    if (!project) {
-      return response.notFound({ error: 'Project not found' })
-    }
-    if (project.source === 'manual') {
-      return response.conflict({ error: MANUAL_QUOTE_NOT_YET })
-    }
+    const project = reached
 
     if (!project.customerId && !staff && !email) {
       return response.unprocessableEntity({
@@ -367,7 +403,7 @@ export default class QuotesController {
       return response.notFound({ error: 'Project not found' })
     }
     if (project.source === 'manual') {
-      return response.conflict({ error: MANUAL_QUOTE_NOT_YET })
+      return response.conflict({ error: NOT_FOR_MANUAL_QUOTES })
     }
 
     const quote = await Quote.query()
@@ -432,7 +468,7 @@ export default class QuotesController {
       return response.notFound({ error: 'Project not found' })
     }
     if (project.source === 'manual') {
-      return response.conflict({ error: MANUAL_QUOTE_NOT_YET })
+      return response.conflict({ error: NOT_FOR_MANUAL_QUOTES })
     }
 
     const quote = await Quote.query()
@@ -487,6 +523,135 @@ export default class QuotesController {
     await quote.load('items', (q) => q.preload('projectFile'))
     await quote.load('address')
 
+    return await serialize(QuoteTransformer.transform(quote))
+  }
+
+  /**
+   * One quote, by uuid. A manual project's drafts and held quotes are only
+   * visible to its vendor and admins (staffCanReach), never the customer.
+   */
+  async show(ctx: HttpContext) {
+    const { params, response, serialize } = ctx
+    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    if (!project) {
+      return response.notFound({ error: 'Project not found' })
+    }
+    const quote = await Quote.query()
+      .where('uuid', params.uuid)
+      .where('projectId', project.id)
+      .preload('items', (q) => q.preload('projectFile'))
+      .preload('address')
+      .first()
+    const hidden =
+      quote &&
+      project.source === 'manual' &&
+      !CUSTOMER_VISIBLE_MANUAL_STATUSES.includes(quote.status) &&
+      !(await staffCanReach(ctx, project))
+    if (!quote || hidden) {
+      return response.notFound({ error: 'Quote not found' })
+    }
+    return await serialize(QuoteTransformer.transform(quote))
+  }
+
+  /**
+   * PATCH :projectUuid/quotes/:uuid/decline - the customer turns down a
+   * manufacturer's custom quote. The optional reason is sent to the thread as
+   * their own (moderated) message.
+   */
+  async decline(ctx: HttpContext) {
+    const { params, request, response, serialize } = ctx
+    const { reason } = await request.validateUsing(declineManualQuoteValidator)
+    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    if (!project) {
+      return response.notFound({ error: 'Project not found' })
+    }
+    if (project.source !== 'manual') {
+      return response.conflict({ error: 'Only a custom quote from a manufacturer can be declined' })
+    }
+    if (!(await isProjectCustomer(ctx, project))) {
+      return response.forbidden({ error: 'Only the customer can decline this quote' })
+    }
+    const quote = await Quote.query()
+      .where('uuid', params.uuid)
+      .where('projectId', project.id)
+      .whereIn('status', CUSTOMER_VISIBLE_MANUAL_STATUSES)
+      .first()
+    if (!quote) {
+      return response.notFound({ error: 'Quote not found' })
+    }
+    try {
+      await declineManualQuote(project, quote, reason)
+    } catch (error) {
+      if (error instanceof ManualQuoteError) {
+        return manualQuoteErrorResponse(response, error)
+      }
+      throw error
+    }
+    await quote.load('items', (q) => q.preload('projectFile'))
+    await quote.load('address')
+    return await serialize(QuoteTransformer.transform(quote))
+  }
+
+  /**
+   * Configure for a manufacturer's custom quote: the shipping address (which
+   * must match where the vendor priced shipping to) and tax on the vendor's
+   * lines. No shipping method or production time - the vendor set those.
+   * Account only: the project's own customer.
+   */
+  private async configureManual(ctx: HttpContext, project: Project) {
+    const { params, request, response, serialize } = ctx
+    const input = await request.validateUsing(configureManualQuoteValidator)
+    if (!(await isProjectCustomer(ctx, project))) {
+      return response.forbidden({ error: 'Only the customer can configure this quote' })
+    }
+    const quote = await Quote.query()
+      .where('uuid', params.uuid)
+      .where('projectId', project.id)
+      .whereIn('status', CUSTOMER_VISIBLE_MANUAL_STATUSES)
+      .first()
+    if (!quote) {
+      return response.notFound({ error: 'Quote not found' })
+    }
+
+    let address: Parameters<typeof configureManualQuote>[2]['address']
+    if (input.addressUuid) {
+      address = { mode: 'existing', addressUuid: input.addressUuid }
+    } else {
+      if (
+        !input.shippingRecipientName ||
+        !input.shippingLine1 ||
+        !input.shippingCity ||
+        !input.shippingPostalCode
+      ) {
+        return response.unprocessableEntity({
+          error: 'A shipping address (or a saved addressUuid) is required',
+        })
+      }
+      address = {
+        mode: 'new',
+        recipientName: input.shippingRecipientName,
+        line1: input.shippingLine1,
+        line2: input.shippingLine2,
+        city: input.shippingCity,
+        state: input.shippingState,
+        postalCode: input.shippingPostalCode,
+        label: input.shippingAddressLabel,
+      }
+    }
+
+    try {
+      await configureManualQuote(project, quote, {
+        address,
+        destinationCountry: input.destinationCountry,
+      })
+    } catch (error) {
+      if (error instanceof ManualQuoteError) {
+        return manualQuoteErrorResponse(response, error)
+      }
+      throw error
+    }
+    await quote.load('items', (q) => q.preload('projectFile'))
+    await quote.load('address')
     return await serialize(QuoteTransformer.transform(quote))
   }
 }

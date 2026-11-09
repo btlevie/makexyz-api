@@ -392,7 +392,9 @@ test.group('Manual quotes | authoring and sending', (group) => {
     await expectStatus(client.get(quotesPath(project)).withSession(other.session), 404)
   })
 
-  test("a custom quote can't go through the instant-quote configure, accept or checkout", async ({
+  // Configure has a manual branch (Step 4, manual_quotes_customer.spec.ts);
+  // accept and checkout stay closed to custom quotes until Step 5.
+  test("a custom quote can't go through the instant-quote accept or checkout", async ({
     client,
   }) => {
     const { customer, vendor, project } = await manualProject(client)
@@ -401,13 +403,6 @@ test.group('Manual quotes | authoring and sending', (group) => {
 
     const base = `/v1/projects/${project.uuid}/quotes/${quote.uuid}`
     await expectStatus(client.patch(`${base}/accept`).withSession(customer.session), 409)
-    await expectStatus(
-      client
-        .patch(`${base}/configure`)
-        .withSession(customer.session)
-        .json({ destinationCountry: 'US', shippingMethod: 'free', productionTimeBusinessDays: 5 }),
-      409
-    )
     await expectStatus(
       client
         .post(`${base}/pay`)

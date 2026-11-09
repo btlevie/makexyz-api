@@ -174,6 +174,18 @@ const routes = {
     tokens: [{"old":"/v1/projects/:projectUuid/quotes","type":0,"val":"v1","end":""},{"old":"/v1/projects/:projectUuid/quotes","type":0,"val":"projects","end":""},{"old":"/v1/projects/:projectUuid/quotes","type":1,"val":"projectUuid","end":""},{"old":"/v1/projects/:projectUuid/quotes","type":0,"val":"quotes","end":""}],
     types: placeholder as Registry['projects.quotes.index']['types'],
   },
+  'projects.quotes.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/projects/:projectUuid/quotes/:uuid',
+    tokens: [{"old":"/v1/projects/:projectUuid/quotes/:uuid","type":0,"val":"v1","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid","type":0,"val":"projects","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid","type":1,"val":"projectUuid","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid","type":0,"val":"quotes","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid","type":1,"val":"uuid","end":""}],
+    types: placeholder as Registry['projects.quotes.show']['types'],
+  },
+  'projects.quotes.decline': {
+    methods: ["PATCH"],
+    pattern: '/v1/projects/:projectUuid/quotes/:uuid/decline',
+    tokens: [{"old":"/v1/projects/:projectUuid/quotes/:uuid/decline","type":0,"val":"v1","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/decline","type":0,"val":"projects","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/decline","type":1,"val":"projectUuid","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/decline","type":0,"val":"quotes","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/decline","type":1,"val":"uuid","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/decline","type":0,"val":"decline","end":""}],
+    types: placeholder as Registry['projects.quotes.decline']['types'],
+  },
   'projects.quotes.production_time_options': {
     methods: ["GET","HEAD"],
     pattern: '/v1/projects/:projectUuid/quotes/:uuid/production-time-options',

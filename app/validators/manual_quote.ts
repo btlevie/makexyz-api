@@ -42,3 +42,25 @@ export const sendManualQuoteValidator = vine.create({
     .max(manualQuotesConfig.expiry.maxDays)
     .optional(),
 })
+
+/**
+ * PATCH /v1/projects/:projectUuid/quotes/:uuid/configure for a manual quote:
+ * a saved address or a new one, in the country the vendor quoted. Field names
+ * match the instant-quote configure body.
+ */
+export const configureManualQuoteValidator = vine.create({
+  destinationCountry: vine.string().trim().fixedLength(2).toUpperCase().optional(),
+  addressUuid: vine.string().uuid().optional(),
+  shippingAddressLabel: vine.string().trim().maxLength(100).optional(),
+  shippingRecipientName: vine.string().trim().maxLength(255).optional(),
+  shippingLine1: vine.string().trim().maxLength(255).optional(),
+  shippingLine2: vine.string().trim().maxLength(255).optional(),
+  shippingCity: vine.string().trim().maxLength(255).optional(),
+  shippingState: vine.string().trim().maxLength(255).optional(),
+  shippingPostalCode: vine.string().trim().maxLength(20).optional(),
+})
+
+/** PATCH /v1/projects/:projectUuid/quotes/:uuid/decline */
+export const declineManualQuoteValidator = vine.create({
+  reason: vine.string().trim().maxLength(1000).optional(),
+})

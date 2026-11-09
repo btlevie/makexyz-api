@@ -343,6 +343,30 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/quotes_controller').default['index']>>>
     }
   }
+  'projects.quotes.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/projects/:projectUuid/quotes/:uuid'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { projectUuid: ParamValue; uuid: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/quotes_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/quotes_controller').default['show']>>>
+    }
+  }
+  'projects.quotes.decline': {
+    methods: ["PATCH"]
+    pattern: '/v1/projects/:projectUuid/quotes/:uuid/decline'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/manual_quote').declineManualQuoteValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { projectUuid: ParamValue; uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/manual_quote').declineManualQuoteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/quotes_controller').default['decline']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/quotes_controller').default['decline']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'projects.quotes.production_time_options': {
     methods: ["GET","HEAD"]
     pattern: '/v1/projects/:projectUuid/quotes/:uuid/production-time-options'

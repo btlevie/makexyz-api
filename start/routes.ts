@@ -138,6 +138,14 @@ router
         // single 'needs_review' quote awaiting one). Not throttled: a read
         // costs no S3 write or Lambda invocation.
         router.get(':projectUuid/quotes', [controllers.Quotes, 'index'])
+        // One quote by uuid - same access as the list (a manual project's
+        // drafts stay hidden from its customer).
+        router.get(':projectUuid/quotes/:uuid', [controllers.Quotes, 'show'])
+        // The customer turns down a manufacturer's custom quote (account only;
+        // the optional reason goes to the thread as a moderated message).
+        router
+          .patch(':projectUuid/quotes/:uuid/decline', [controllers.Quotes, 'decline'])
+          .use(middleware.auth())
         // Public, same grant/customer/staff authorization as the other quote
         // endpoints - the production-time tiers, fees, and which ones this
         // quote's parts can meet, for the configure step. Not throttled: a

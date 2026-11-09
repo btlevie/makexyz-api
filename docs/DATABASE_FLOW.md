@@ -197,6 +197,8 @@ A manual project's quotes are written by its vendor (`quotes.vendor_id`), not pr
 * A draft is the vendor's own and never shown to the customer. The project has one lineage; each new draft after a send is the next revision, with `origin_quote_id` set to the root.
 * Sending sets `sent_at`, `expires_at` (the vendor's choice, at most 90 days), the `commission_rate` snapshot, and `quoted_destination_country` / `quoted_destination_postal_code`, which the customer's address must match later. The previous sent revision becomes `rejected` with `rejection_reason = 'superseded'` and `superseded_by_quote_id`, so only one is ever `sent`. A quote whose text a moderator must check waits as `needs_review` (`review_reason = 'moderation'`).
 * A sent quote past `expires_at` becomes `rejected` / `abandoned`.
+* The customer sees only sent, accepted and rejected quotes. Configuring a sent quote sets its `address_id` and `tax` **in place**: the vendor's price lines don't change, and a new revision would race the vendor's own. The address must be in `quoted_destination_country`, and in `quoted_destination_postal_code` when the vendor gave one; otherwise the vendor re-quotes. Tax is computed on the vendor's lines, shipping lines with Stripe's shipping tax code. `shipping_method` and `production_time_*` stay null.
+* The customer can decline a sent quote (`rejected` / `declined`); the project goes back to `draft`, so the vendor can send another revision.
 
 ---
 

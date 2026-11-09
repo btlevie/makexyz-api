@@ -56,6 +56,8 @@ export interface ApiDefinition {
     quotes: {
       store: typeof routes['projects.quotes.store']
       index: typeof routes['projects.quotes.index']
+      show: typeof routes['projects.quotes.show']
+      decline: typeof routes['projects.quotes.decline']
       productionTimeOptions: typeof routes['projects.quotes.production_time_options']
       configure: typeof routes['projects.quotes.configure']
       updateQuantities: typeof routes['projects.quotes.update_quantities']
