@@ -73,12 +73,27 @@ export type PurchasedLabel = {
 
 export type LabelRefundStatus = 'submitted' | 'refunded' | 'rejected'
 
+/** A standalone tracker for a parcel shipped outside EasyPost (a vendor's own carrier). */
+export type CreatedTracker = {
+  trackerId: string
+  /** Carrier status at creation ('unknown', 'pre_transit', ...). */
+  status: string
+  publicUrl: string | null
+}
+
 export interface ShippingLabelGateway {
   createShipment(params: CreateLabelShipmentParams): Promise<{ providerShipmentId: string }>
   buyShipment(providerShipmentId: string, method: ShippingMethod): Promise<PurchasedLabel>
   /** The label already bought for this shipment, or null if it was never bought. */
   getPurchasedLabel(providerShipmentId: string): Promise<PurchasedLabel | null>
   refundLabel(providerShipmentId: string): Promise<{ refundStatus: LabelRefundStatus }>
+  /**
+   * Starts tracking a parcel shipped with any carrier from its tracking
+   * number (EasyPost Trackers: billed once per code, and re-creating the same
+   * code within 3 months returns the existing tracker). Updates arrive as the
+   * usual tracker.* webhooks.
+   */
+  createTracker(trackingCode: string, carrier: string | null): Promise<CreatedTracker>
 }
 
 export class ShippingLabelGatewayError extends Error {
@@ -126,6 +141,9 @@ export class FakeShippingLabelGateway implements ShippingLabelGateway {
   failNextBuyAfterPurchase = false
   /** Every rate list comes back empty (e.g. carrier account not enabled). */
   noRates = false
+  /** Trackers created, by id. */
+  trackers = new Map<string, { trackingCode: string; carrier: string | null }>()
+  failNextTracker = false
 
   private nextId = 1
 
@@ -137,7 +155,29 @@ export class FakeShippingLabelGateway implements ShippingLabelGateway {
     this.failNextCreate = false
     this.failNextBuyAfterPurchase = false
     this.noRates = false
+    this.trackers.clear()
+    this.failNextTracker = false
     this.nextId = 1
+  }
+
+  async createTracker(trackingCode: string, carrier: string | null): Promise<CreatedTracker> {
+    if (this.failNextTracker) {
+      this.failNextTracker = false
+      throw new ShippingLabelGatewayError('Fake tracker failure')
+    }
+    // Same code again returns the same tracker, as EasyPost does.
+    for (const [trackerId, tracker] of this.trackers) {
+      if (tracker.trackingCode === trackingCode) {
+        return {
+          trackerId,
+          status: 'unknown',
+          publicUrl: `https://track.example.test/${trackingCode}`,
+        }
+      }
+    }
+    const trackerId = `trk_fake_${this.nextId++}`
+    this.trackers.set(trackerId, { trackingCode, carrier })
+    return { trackerId, status: 'unknown', publicUrl: `https://track.example.test/${trackingCode}` }
   }
 
   async createShipment(params: CreateLabelShipmentParams): Promise<{ providerShipmentId: string }> {

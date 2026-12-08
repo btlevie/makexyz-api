@@ -37,6 +37,7 @@ import PurgeSearchEventCoordinates from '#jobs/purge_search_event_coordinates'
 import RecomputeVendorResponseStats from '#jobs/recompute_vendor_response_stats'
 import ExpireManualQuotes from '#jobs/expire_manual_quotes'
 import CaptureManualOrders from '#jobs/capture_manual_orders'
+import FlagUnconfirmedDeliveries from '#jobs/flag_unconfirmed_deliveries'
 
 /**
  * Abandoned instant-quote cleanup, in two stages so it stays reversible for a
@@ -150,3 +151,10 @@ ExpireManualQuotes.schedule({}).id('expire-manual-quotes').cron('40 * * * *').ru
  * authorized one.
  */
 CaptureManualOrders.schedule({}).id('capture-manual-orders').cron('25 * * * *').run()
+
+/**
+ * Daily: manual orders on vendor-entered tracking with no carrier delivery
+ * after 21 days get a case for an admin (confirm delivery or refund).
+ * Deduplicated per order, so overlap is harmless.
+ */
+FlagUnconfirmedDeliveries.schedule({}).id('flag-unconfirmed-deliveries').cron('45 6 * * *').run()

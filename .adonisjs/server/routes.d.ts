@@ -66,6 +66,8 @@ export type ScannedRoutes = {
     'vendor.vendor_orders.accept': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_orders.start_production': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_orders.ready_to_ship': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'vendor.vendor_orders.tracking': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'vendor.vendor_orders.cancel': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_shipments.index': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_shipments.store': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_shipments.void': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'shipmentUuid': ParamValue} }
@@ -108,6 +110,8 @@ export type ScannedRoutes = {
     'vendor.vendor_conversations.decline': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_conversations.block_customer': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_quotes.needs_review': { paramsTuple?: []; params?: {} }
+    'admin.admin_orders.refund': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_orders.mark_delivered': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_quotes.split': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_payouts.index': { paramsTuple?: []; params?: {} }
     'admin.admin_vendor_payouts.release': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -308,6 +312,8 @@ export type ScannedRoutes = {
     'messaging.inquiries.store': { paramsTuple: [ParamValue]; params: {'vendorUuid': ParamValue} }
     'vendors.search': { paramsTuple?: []; params?: {} }
     'landing_visits.store': { paramsTuple?: []; params?: {} }
+    'vendor.vendor_orders.tracking': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'vendor.vendor_orders.cancel': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_shipments.store': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_shipments.void': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'shipmentUuid': ParamValue} }
     'vendor.vendor_payout_methods.start_stripe': { paramsTuple?: []; params?: {} }
@@ -324,6 +330,8 @@ export type ScannedRoutes = {
     'vendor.vendor_manual_quotes.send': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'vendor.vendor_conversations.decline': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_conversations.block_customer': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_orders.refund': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_orders.mark_delivered': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_quotes.split': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_payouts.release': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_payouts.cancel': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }

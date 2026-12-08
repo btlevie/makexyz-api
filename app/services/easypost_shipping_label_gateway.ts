@@ -11,6 +11,7 @@ import {
   ShippingLabelGatewayError,
   type CreateLabelShipmentParams,
   type LabelAddress,
+  type CreatedTracker,
   type LabelRefundStatus,
   type PurchasedLabel,
   type ShippingLabelGateway,
@@ -128,6 +129,20 @@ export class EasyPostShippingLabelGateway implements ShippingLabelGateway {
           ? 'rejected'
           : 'submitted'
     return { refundStatus }
+  }
+
+  async createTracker(trackingCode: string, carrier: string | null): Promise<CreatedTracker> {
+    const tracker = await this.call(() =>
+      this.client.Tracker.create({
+        tracking_code: trackingCode,
+        ...(carrier ? { carrier } : {}),
+      })
+    )
+    return {
+      trackerId: tracker.id,
+      status: String(tracker.status ?? 'unknown'),
+      publicUrl: tracker.public_url ?? null,
+    }
   }
 
   private toPurchasedLabel(shipment: EasyPostShipment): PurchasedLabel | null {

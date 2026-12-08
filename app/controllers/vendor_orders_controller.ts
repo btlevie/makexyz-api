@@ -10,6 +10,12 @@ import {
 } from '#services/order_acceptance_service'
 import { startProduction, markReadyToShip } from '#services/order_production_service'
 import {
+  addVendorTracking,
+  cancelManualOrder,
+  ManualOrderError,
+} from '#services/manual_order_service'
+import { vendorCancelOrderValidator, vendorTrackingValidator } from '#validators/manual_order'
+import {
   computePayoutBreakdown,
   PayoutRateMissingError,
 } from '#services/payout_calculation_service'
@@ -17,6 +23,16 @@ import {
   isPayoutMethodReady,
   PayoutMethodNotReadyError,
 } from '#services/vendor_payout_method_service'
+
+/** A ManualOrderError as its response, through the named helpers the typed API client understands. */
+function manualOrderErrorResponse(response: HttpContext['response'], error: ManualOrderError) {
+  const body = { error: error.message }
+  if (error.status === 404) return response.notFound(body)
+  if (error.status === 403) return response.forbidden(body)
+  if (error.status === 422) return response.unprocessableEntity(body)
+  if (error.status === 502) return response.badGateway(body)
+  return response.conflict(body)
+}
 
 export default class VendorOrdersController {
   /**
@@ -170,5 +186,57 @@ export default class VendorOrdersController {
       }
       throw error
     }
+  }
+
+  /**
+   * POST /v1/vendor/orders/:uuid/tracking - a manual order shipped with the
+   * vendor's own carrier (manual_order_service.ts). Instant-quote orders ship
+   * on a MakeXYZ label instead (POST …/shipments).
+   */
+  async tracking(ctx: HttpContext) {
+    const { params, request, response, serialize } = ctx
+    const vendor = await resolveVendor(ctx)
+    if (!vendor) {
+      return response.forbidden({ error: 'No vendor record for this account' })
+    }
+    const input = await request.validateUsing(vendorTrackingValidator)
+    const order = await Order.findBy('uuid', params.uuid)
+    if (!order || order.vendorId !== vendor.id) {
+      return response.notFound({ error: 'Order not found' })
+    }
+    try {
+      await addVendorTracking(order, vendor, input, ctx.auth.getUserOrFail().id)
+    } catch (error) {
+      if (error instanceof ManualOrderError) return manualOrderErrorResponse(response, error)
+      throw error
+    }
+    await order.load('items')
+    await order.load('shipments')
+    return await serialize(OrderTransformer.transform(order))
+  }
+
+  /**
+   * POST /v1/vendor/orders/:uuid/cancel - the vendor cancels a manual order
+   * before shipping it; the customer is refunded in full first.
+   */
+  async cancel(ctx: HttpContext) {
+    const { params, request, response, serialize } = ctx
+    const vendor = await resolveVendor(ctx)
+    if (!vendor) {
+      return response.forbidden({ error: 'No vendor record for this account' })
+    }
+    const { reason } = await request.validateUsing(vendorCancelOrderValidator)
+    const order = await Order.findBy('uuid', params.uuid)
+    if (!order || order.vendorId !== vendor.id) {
+      return response.notFound({ error: 'Order not found' })
+    }
+    try {
+      await cancelManualOrder(order, vendor, reason, ctx.auth.getUserOrFail().id)
+    } catch (error) {
+      if (error instanceof ManualOrderError) return manualOrderErrorResponse(response, error)
+      throw error
+    }
+    await order.load('items')
+    return await serialize(OrderTransformer.transform(order))
   }
 }

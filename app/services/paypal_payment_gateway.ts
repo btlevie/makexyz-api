@@ -20,6 +20,8 @@ import {
   type CaptureResult,
   type CreatePayPalOrderParams,
   type PaymentGateway,
+  type RefundParams,
+  type RefundResult,
 } from '#services/payment_gateway_service'
 import { getPayPalAccessToken } from '#services/paypal_auth_service'
 
@@ -51,13 +53,15 @@ export class PayPalPaymentGateway implements PaymentGateway {
     accessToken: string,
     method: string,
     path: string,
-    body?: unknown
+    body?: unknown,
+    headers: Record<string, string> = {}
   ): Promise<any> {
     const response = await fetch(`${this.baseUrl}${path}`, {
       method,
       headers: {
         'Authorization': `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
+        ...headers,
       },
       body: body ? JSON.stringify(body) : undefined,
     })
@@ -184,5 +188,24 @@ export class PayPalPaymentGateway implements PaymentGateway {
   async cancel(transactionId: string): Promise<void> {
     const accessToken = await getPayPalAccessToken()
     await this.request(accessToken, 'POST', `/v2/payments/authorizations/${transactionId}/void`)
+  }
+
+  /** Refunds a capture; PayPal-Request-Id makes a retried call return the same refund. */
+  async refund(params: RefundParams): Promise<RefundResult> {
+    const accessToken = await getPayPalAccessToken()
+    const result = await this.request(
+      accessToken,
+      'POST',
+      `/v2/payments/captures/${params.transactionId}/refund`,
+      {
+        amount: { currency_code: 'USD', value: Number(params.amount).toFixed(2) },
+        ...(params.reason ? { note_to_payer: params.reason.slice(0, 255) } : {}),
+      },
+      { 'PayPal-Request-Id': params.idempotencyKey }
+    )
+    return {
+      providerRefundId: result.id,
+      status: result.status === 'COMPLETED' ? 'succeeded' : 'pending',
+    }
   }
 }

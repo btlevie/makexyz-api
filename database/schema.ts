@@ -1502,7 +1502,7 @@ export class SessionSchema extends BaseModel {
 }
 
 export class ShipmentSchema extends BaseModel {
-  static $columns = ['addressId', 'cancelledAt', 'carrier', 'createdAt', 'deliveredAt', 'easypostShipmentId', 'heightIn', 'id', 'inTransitAt', 'labelCreatedAt', 'labelPurchaseStartedAt', 'lengthIn', 'orderId', 'serviceLevel', 'shippedAt', 'status', 'trackerStatus', 'trackingNumber', 'trackingUrl', 'updatedAt', 'uuid', 'vendorId', 'weightOz', 'widthIn'] as const
+  static $columns = ['addressId', 'cancelledAt', 'carrier', 'createdAt', 'deliveredAt', 'easypostShipmentId', 'easypostTrackerId', 'heightIn', 'id', 'inTransitAt', 'labelCreatedAt', 'labelPurchaseStartedAt', 'lengthIn', 'orderId', 'serviceLevel', 'shippedAt', 'source', 'status', 'trackerStatus', 'trackingNumber', 'trackingUrl', 'updatedAt', 'uuid', 'vendorId', 'weightOz', 'widthIn'] as const
   $columns = ShipmentSchema.$columns
   @column()
   declare addressId: number | null
@@ -1517,7 +1517,9 @@ export class ShipmentSchema extends BaseModel {
   @column()
   declare easypostShipmentId: string | null
   @column()
-  declare heightIn: string
+  declare easypostTrackerId: string | null
+  @column()
+  declare heightIn: string | null
   @column({ isPrimary: true })
   declare id: number
   @column.dateTime()
@@ -1527,13 +1529,15 @@ export class ShipmentSchema extends BaseModel {
   @column.dateTime()
   declare labelPurchaseStartedAt: DateTime | null
   @column()
-  declare lengthIn: string
+  declare lengthIn: string | null
   @column()
   declare orderId: number | null
   @column()
   declare serviceLevel: string | null
   @column.dateTime()
   declare shippedAt: DateTime | null
+  @column()
+  declare source: 'easypost_label' | 'vendor_tracking'
   @column()
   declare status: 'pending' | 'label_created' | 'shipped' | 'in_transit' | 'delivered' | 'cancelled'
   @column()
@@ -1549,9 +1553,9 @@ export class ShipmentSchema extends BaseModel {
   @column()
   declare vendorId: number | null
   @column()
-  declare weightOz: string
+  declare weightOz: string | null
   @column()
-  declare widthIn: string
+  declare widthIn: string | null
 }
 
 export class ShippingLabelSchema extends BaseModel {

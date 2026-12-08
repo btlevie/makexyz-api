@@ -48,6 +48,25 @@ export type AuthorizeResult =
   | { status: 'authorized'; transactionId: string }
   | { status: 'requires_action'; transactionId: string; clientSecret: string }
 
+export type RefundParams = {
+  /** The captured transaction: Stripe's PaymentIntent, PayPal's capture id (payments.transaction_id after capture). */
+  transactionId: string
+  /** Decimal string, dollars - at most what's still refundable. */
+  amount: string
+  /** Sent to the provider so a retried request never refunds twice. */
+  idempotencyKey: string
+  reason?: string | null
+}
+
+export type RefundResult = {
+  providerRefundId: string
+  /**
+   * The provider's view right now. Either way the Refund row is written by
+   * the provider's webhook (refund_service.ts#recordRefund), not here.
+   */
+  status: 'succeeded' | 'pending'
+}
+
 export type CaptureResult = {
   /**
    * The capture's own transaction id - not assumed to equal the authorization's
@@ -72,6 +91,8 @@ export interface PaymentGateway {
   capture(transactionId: string): Promise<CaptureResult>
   /** Releases a hold, or abandons an authorization still awaiting customer action. */
   cancel(transactionId: string): Promise<void>
+  /** Refunds (part of) a captured payment. Throws PaymentGatewayError if the provider refuses. */
+  refund(params: RefundParams): Promise<RefundResult>
 }
 
 export class PaymentGatewayError extends Error {
@@ -113,6 +134,8 @@ export class FakePaymentGateway implements PaymentGateway {
   private nextId = 1
   private nextAuthorize: 'authorized' | 'requires_action' | 'declined' = 'authorized'
   private failCaptures = 0
+  /** Refunds issued, in order - lets tests assert what was refunded. */
+  readonly refunds: (RefundParams & { providerRefundId: string })[] = []
 
   /** Test-only: clears all state between test groups. */
   reset(): void {
@@ -120,6 +143,7 @@ export class FakePaymentGateway implements PaymentGateway {
     this.nextId = 1
     this.nextAuthorize = 'authorized'
     this.failCaptures = 0
+    this.refunds.length = 0
   }
 
   /** Test-only: the next capture() fails (the provider is down), leaving the hold in place. */
@@ -213,6 +237,21 @@ export class FakePaymentGateway implements PaymentGateway {
     const netAmount = Math.round((amount - providerFee) * 100) / 100
 
     return { transactionId, providerFee, netAmount }
+  }
+
+  async refund(params: RefundParams): Promise<RefundResult> {
+    const transaction = this.transactions.get(params.transactionId)
+    if (!transaction || transaction.status !== 'captured') {
+      throw new PaymentGatewayError(`Cannot refund ${params.transactionId}: not captured`)
+    }
+    // Same idempotency key -> the same refund, as the providers do.
+    const existing = this.refunds.find((refund) => refund.idempotencyKey === params.idempotencyKey)
+    if (existing) {
+      return { providerRefundId: existing.providerRefundId, status: 'succeeded' }
+    }
+    const providerRefundId = `re_fake_${this.refunds.length + 1}`
+    this.refunds.push({ ...params, providerRefundId })
+    return { providerRefundId, status: 'succeeded' }
   }
 
   async cancel(transactionId: string): Promise<void> {

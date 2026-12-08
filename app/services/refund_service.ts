@@ -1,10 +1,16 @@
 /**
- * Records refunds and disputes discovered via a payment-provider webhook -
- * events that can only ever originate outside this app (a refund issued
- * from the Stripe/PayPal dashboard, a dispute/chargeback filed by the
- * customer's bank). Both functions take an already-open transaction so the
- * calling webhook controller can wrap signature verification, idempotency
- * marking, and this state change in one atomic unit.
+ * Records refunds and disputes discovered via a payment-provider webhook (a
+ * refund issued from the Stripe/PayPal dashboard or by issueRefund below, a
+ * dispute/chargeback filed by the customer's bank). Both record functions
+ * take an already-open transaction so the calling webhook controller can wrap
+ * signature verification, idempotency marking, and this state change in one
+ * atomic unit.
+ *
+ * issueRefund is the app's own way to refund (a vendor cancelling a manual
+ * order, an admin refund - docs/plans/manual_quotes.md, section 7). It only
+ * asks the provider; the provider's webhook then writes the Refund row
+ * through recordRefund, so there is still exactly one path that records
+ * refunds.
  */
 import { DateTime } from 'luxon'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
@@ -14,6 +20,12 @@ import Order from '#models/order'
 import Payment from '#models/payment'
 import Refund from '#models/refund'
 import type { WebhookProvider } from '#services/webhook_event_service'
+import {
+  getPaymentGateway,
+  type PaymentProviderName,
+  type RefundResult,
+} from '#services/payment_gateway_service'
+import { fromCents, toCents } from '#services/payout_calculation_service'
 
 /** Refunds and disputes only ever come from a payment provider, not EasyPost. */
 type PaymentWebhookProvider = Exclude<WebhookProvider, 'easypost'>
@@ -149,4 +161,103 @@ export async function hasOpenDispute(
     const openedAt = openedAtByDispute.get(disputeKey)
     return !openedAfter || !openedAt || openedAt > openedAfter
   })
+}
+
+export class RefundNotPossibleError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'RefundNotPossibleError'
+  }
+}
+
+/** The order's customer payment (through its checkout session), or null. */
+export async function orderPayment(order: Order): Promise<Payment | null> {
+  if (!order.quoteId) return null
+  const session = await CheckoutSession.query()
+    .where('quoteId', order.quoteId)
+    .orderBy('id', 'desc')
+    .first()
+  if (!session) return null
+  return Payment.query()
+    .where('checkoutSessionId', session.id)
+    .whereIn('status', ['authorized', 'captured', 'refunded'])
+    .orderBy('id', 'desc')
+    .first()
+}
+
+/** Refunds this app already asked the provider for (audit events), in cents. */
+async function issuedRefundCents(payment: Payment): Promise<{ cents: number; count: number }> {
+  const events = await AuditEvent.query()
+    .where('entityType', 'payment')
+    .where('entityId', payment.id)
+  const issued = events.filter((event) => event.payload?.reason === 'refund_issued')
+  return {
+    cents: issued.reduce((sum, event) => sum + toCents(event.payload?.amount), 0),
+    count: issued.length,
+  }
+}
+
+/** How much of a captured payment can still be refunded, in cents. */
+export async function refundableCents(payment: Payment): Promise<number> {
+  const recorded = await Refund.query().where('paymentId', payment.id)
+  const recordedCents = recorded.reduce((sum, refund) => sum + toCents(refund.amount), 0)
+  const issued = await issuedRefundCents(payment)
+  // A refund we issued shows up twice once its webhook lands (issued + recorded),
+  // and a dashboard refund only as recorded - the larger of the two is what's gone.
+  return Math.max(0, toCents(payment.amount) - Math.max(recordedCents, issued.cents))
+}
+
+/**
+ * Refunds (part of) an order's captured payment through its provider. The
+ * amount defaults to everything still refundable and can't exceed it. The
+ * idempotency key is derived from the payment and how many refunds were
+ * issued before, so a double-click or retry can't refund twice. A payment
+ * that was never captured is refused - release the hold instead.
+ */
+export async function issueRefund(
+  order: Order,
+  input: { amount?: string | null; reason: string; actorUserId: number | null }
+): Promise<{ amount: string; result: RefundResult }> {
+  const payment = await orderPayment(order)
+  if (!payment || !payment.transactionId) {
+    throw new RefundNotPossibleError(`Order ${order.uuid} has no payment to refund`)
+  }
+  if (payment.status === 'authorized') {
+    throw new RefundNotPossibleError(
+      `Order ${order.uuid}'s payment was never captured - release the hold instead`
+    )
+  }
+  const available = await refundableCents(payment)
+  const cents = input.amount ? toCents(input.amount) : available
+  if (cents <= 0) {
+    throw new RefundNotPossibleError(`Order ${order.uuid} has nothing left to refund`)
+  }
+  if (cents > available) {
+    throw new RefundNotPossibleError(
+      `At most ${fromCents(available)} of order ${order.uuid} can still be refunded`
+    )
+  }
+
+  const { count } = await issuedRefundCents(payment)
+  const result = await getPaymentGateway(payment.provider as PaymentProviderName).refund({
+    transactionId: payment.transactionId,
+    amount: fromCents(cents),
+    idempotencyKey: `refund-${payment.id}-${count + 1}-${cents}`,
+    reason: input.reason,
+  })
+  await AuditEvent.create({
+    entityType: 'payment',
+    entityId: payment.id,
+    eventType: 'updated',
+    userId: input.actorUserId,
+    payload: {
+      reason: 'refund_issued',
+      orderUuid: order.uuid,
+      amount: fromCents(cents),
+      refundReason: input.reason,
+      providerRefundId: result.providerRefundId,
+      status: result.status,
+    },
+  })
+  return { amount: fromCents(cents), result }
 }

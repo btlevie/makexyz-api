@@ -60,11 +60,21 @@ export default class EasypostWebhooksController {
   }
 }
 
-/** By EasyPost shipment id first; tracking code as a fallback. */
+/**
+ * By the tracker's own id first (a vendor-entered tracking number has a
+ * standalone tracker and no EasyPost shipment), then the EasyPost shipment
+ * id (a bought label), then the tracking code as a fallback.
+ */
 async function findShipment(
   tracker: Record<string, any>,
   trx: Parameters<typeof applyTrackerUpdate>[3]
 ): Promise<Shipment | null> {
+  if (typeof tracker.id === 'string') {
+    const byTrackerId = await Shipment.query({ client: trx })
+      .where('easypostTrackerId', tracker.id)
+      .first()
+    if (byTrackerId) return byTrackerId
+  }
   if (typeof tracker.shipment_id === 'string') {
     const byShipmentId = await Shipment.query({ client: trx })
       .where('easypostShipmentId', tracker.shipment_id)

@@ -24,6 +24,8 @@ import {
   type AuthorizeResult,
   type CaptureResult,
   type PaymentGateway,
+  type RefundParams,
+  type RefundResult,
 } from '#services/payment_gateway_service'
 
 export class StripePaymentGateway implements PaymentGateway {
@@ -120,5 +122,24 @@ export class StripePaymentGateway implements PaymentGateway {
 
   async cancel(transactionId: string): Promise<void> {
     await this.client.paymentIntents.cancel(transactionId)
+  }
+
+  async refund(params: RefundParams): Promise<RefundResult> {
+    try {
+      const refund = await this.client.refunds.create(
+        {
+          payment_intent: params.transactionId,
+          amount: Math.round(Number(params.amount) * 100),
+          metadata: params.reason ? { reason: params.reason.slice(0, 500) } : undefined,
+        },
+        { idempotencyKey: params.idempotencyKey }
+      )
+      return {
+        providerRefundId: refund.id,
+        status: refund.status === 'succeeded' ? 'succeeded' : 'pending',
+      }
+    } catch (error) {
+      throw new PaymentGatewayError(`Stripe refund failed: ${(error as Error).message}`)
+    }
   }
 }

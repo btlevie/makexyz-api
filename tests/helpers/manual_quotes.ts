@@ -56,3 +56,26 @@ export async function sentQuote(
   sent.assertStatus(200)
   return dataOf(sent)
 }
+
+/** A custom quote sent, configured (US 94110) and paid: an `accepted` manual order. */
+export async function paidManualOrder(client: any) {
+  const parties = await manualProject(client)
+  const sent = await sentQuote(client, parties.vendor.session, parties.project)
+  const configured = await client
+    .patch(`/v1/projects/${parties.project.uuid}/quotes/${sent.uuid}/configure`)
+    .withSession(parties.customer.session)
+    .json({
+      shippingRecipientName: 'Sam Customer',
+      shippingLine1: '500 Valencia St',
+      shippingCity: 'San Francisco',
+      shippingState: 'CA',
+      shippingPostalCode: '94110',
+    })
+  configured.assertStatus(200)
+  const paid = await client
+    .post(`/v1/projects/${parties.project.uuid}/quotes/${sent.uuid}/pay`)
+    .withSession(parties.customer.session)
+    .json({ provider: 'stripe', providerToken: 'pm_card_visa' })
+  paid.assertStatus(200)
+  return { ...parties, quoteUuid: sent.uuid as string, orderUuid: dataOf(paid).uuid as string }
+}

@@ -1,4 +1,4 @@
-> Approved plan. **Steps 1–5 (vendor profiles and search, manual projects, quote authoring and sending, the customer side, and checkout with the manual payout) are implemented**; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2. Companion plan: [messaging_moderation.md](./messaging_moderation.md).
+> Approved plan. **Steps 1–6 (vendor profiles and search, manual projects, quote authoring and sending, the customer side, checkout with the manual payout, and fulfilment with refunds) are implemented**; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2. Companion plan: [messaging_moderation.md](./messaging_moderation.md).
 
 # Manual quotes: inquiry → vendor quote → order
 
@@ -642,3 +642,24 @@ Where the build differs from the plan text above:
   - The idle sweep leaves it open while the order is live.
   - Moderation sees the order's status through it.
 - The fake payment gateway gains `failNextCapture()` for testing the retry.
+
+### Step 6 (done, 2026-12-07)
+
+Built as planned:
+- **Vendor tracking:** `POST /v1/vendor/orders/:uuid/tracking` creates a `vendor_tracking` shipment and an EasyPost Tracker, and the tracker webhook delivers the order.
+- **Shipments columns:** `shipments.source`, `shipments.easypost_tracker_id` (matched first by `findShipment`), and nullable parcel columns.
+- **Unconfirmed deliveries:** the daily `FlagUnconfirmedDeliveries` job opens the `unconfirmed_delivery` cases.
+- **Refunds:** `refund()` on both payment gateways, `refund_service.ts#issueRefund`, the vendor cancel (`POST /v1/vendor/orders/:uuid/cancel`), and the admin refund (`POST /v1/admin/orders/:uuid/refund`).
+
+Where the build differs from the plan text above:
+- **Tracking is entered from `ready_to_ship`** (422 otherwise). The tracker is created before anything is written, so a provider failure (502) leaves the order as it was. Tracking numbers are stored with spaces removed and upper-cased.
+- **The tracker lives on the label gateway**, as `createTracker`, next to the label methods. The fake returns the same tracker for a repeated code, as EasyPost does.
+- **There's no separate "hold the payout" action.** A manual order's payout has no `eligible_at` until delivery, so it's already held. The admin resolves an `unconfirmed_delivery` case with `POST /v1/admin/orders/:uuid/mark-delivered`, a new endpoint that delivers the order, starts the payout clock and resolves the case, or with a refund.
+- **Vendor cancel refunds first, then cancels.**
+  - A provider failure means nothing changes (502, retry).
+  - A payment that was never captured has its hold released instead of refunded.
+  - The order, its payout and the project are then cancelled in one transaction, and the thread is told.
+  - Three or more vendor cancellations in 90 days open one `behavioral` case per vendor (thresholds in `config/manual_quotes.ts`).
+- **How much can be refunded:** the payment, less the larger of what the app issued (`refund_issued` audit events) and what the webhooks recorded, so an issued refund still counts before its webhook arrives. The idempotency key is `refund-<payment>-<n>-<cents>`.
+- **The admin refund works for any order**, instant or manual. A full refund marks the order refunded once the webhook lands, and a partial one holds the payout for review, both through the existing logic.
+- **Fakes for tests:** the fake payment gateway records refunds (`refunds`) and the fake label gateway records trackers (`trackers`, `failNextTracker`).

@@ -124,6 +124,8 @@ export interface ApiDefinition {
       accept: typeof routes['vendor.vendor_orders.accept']
       startProduction: typeof routes['vendor.vendor_orders.start_production']
       readyToShip: typeof routes['vendor.vendor_orders.ready_to_ship']
+      tracking: typeof routes['vendor.vendor_orders.tracking']
+      cancel: typeof routes['vendor.vendor_orders.cancel']
     }
     vendorShipments: {
       index: typeof routes['vendor.vendor_shipments.index']
@@ -189,6 +191,10 @@ export interface ApiDefinition {
     adminQuotes: {
       needsReview: typeof routes['admin.admin_quotes.needs_review']
       split: typeof routes['admin.admin_quotes.split']
+    }
+    adminOrders: {
+      refund: typeof routes['admin.admin_orders.refund']
+      markDelivered: typeof routes['admin.admin_orders.mark_delivered']
     }
     adminVendorPayouts: {
       index: typeof routes['admin.admin_vendor_payouts.index']

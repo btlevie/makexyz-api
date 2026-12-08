@@ -164,6 +164,9 @@ export default {
     },
     ['shipments']: {
       columns: {
+        ['source']: {
+          tsType: "'easypost_label' | 'vendor_tracking'",
+        },
         ['status']: {
           tsType:
             "'pending' | 'label_created' | 'shipped' | 'in_transit' | 'delivered' | 'cancelled'",

@@ -751,6 +751,30 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_orders_controller').default['readyToShip']>>>
     }
   }
+  'vendor.vendor_orders.tracking': {
+    methods: ["POST"]
+    pattern: '/v1/vendor/orders/:uuid/tracking'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/manual_order').vendorTrackingValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/manual_order').vendorTrackingValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_orders_controller').default['tracking']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_orders_controller').default['tracking']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'vendor.vendor_orders.cancel': {
+    methods: ["POST"]
+    pattern: '/v1/vendor/orders/:uuid/cancel'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/manual_order').vendorCancelOrderValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/manual_order').vendorCancelOrderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_orders_controller').default['cancel']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_orders_controller').default['cancel']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'vendor.vendor_shipments.index': {
     methods: ["GET","HEAD"]
     pattern: '/v1/vendor/orders/:uuid/shipments'
@@ -1253,6 +1277,30 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_quotes_controller').default['needsReview']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_quotes_controller').default['needsReview']>>>
+    }
+  }
+  'admin.admin_orders.refund': {
+    methods: ["POST"]
+    pattern: '/v1/admin/orders/:uuid/refund'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/manual_order').adminRefundOrderValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/manual_order').adminRefundOrderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_orders_controller').default['refund']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_orders_controller').default['refund']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_orders.mark_delivered': {
+    methods: ["POST"]
+    pattern: '/v1/admin/orders/:uuid/mark-delivered'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/manual_order').adminMarkDeliveredValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/manual_order').adminMarkDeliveredValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_orders_controller').default['markDelivered']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_orders_controller').default['markDelivered']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'admin.admin_quotes.split': {

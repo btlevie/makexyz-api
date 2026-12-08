@@ -107,14 +107,16 @@ export async function applyTrackerUpdate(
  * Race-safe conditional transition, same pattern as order_production_service's
  * advance() - but a no-op (not an error) when the order isn't in `from`,
  * since webhook redelivery and out-of-band status changes are expected here.
- * No user made this change, so the history row's changedById is null.
+ * A carrier update has no user (changedById null); a vendor entering their
+ * tracking number or an admin confirming delivery passes theirs.
  */
-async function transitionOrder(
+export async function transitionOrder(
   orderId: number,
   from: 'ready_to_ship' | 'shipped',
   to: 'shipped' | 'delivered',
   at: DateTime,
-  trx: TransactionClientContract
+  trx: TransactionClientContract,
+  changedById: number | null = null
 ): Promise<boolean> {
   const updatedCount = await Order.query({ client: trx })
     .where('id', orderId)
@@ -141,7 +143,7 @@ async function transitionOrder(
   }
 
   await OrderStatusHistory.create(
-    { orderId, oldStatus: from, newStatus: to, changedById: null },
+    { orderId, oldStatus: from, newStatus: to, changedById },
     { client: trx }
   )
   return true

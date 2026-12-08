@@ -8,6 +8,17 @@ const manualQuotesConfig = {
   defaultCommissionRate: '15.00',
   expiry: { defaultDays: 30, maxDays: 90 },
   maxLines: 100,
+  fulfilment: {
+    /**
+     * A manual order shipped on vendor-entered tracking with no carrier
+     * delivery after this many days opens an `unconfirmed_delivery` case.
+     */
+    unconfirmedDeliveryDays: 21,
+    /** This many vendor cancellations of manual orders ... */
+    cancellationCaseThreshold: 3,
+    /** ... within this many days opens a `behavioral` case. */
+    cancellationWindowDays: 90,
+  },
   outliers: {
     /** A quote total (before tax) above this. */
     totalCeiling: '25000.00',

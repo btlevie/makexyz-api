@@ -15,6 +15,7 @@ export const controllers = {
   AdminModerationInsights: () => import('#controllers/admin_moderation_insights_controller'),
   AdminModerationRules: () => import('#controllers/admin_moderation_rules_controller'),
   AdminModerationTerms: () => import('#controllers/admin_moderation_terms_controller'),
+  AdminOrders: () => import('#controllers/admin_orders_controller'),
   AdminQuotes: () => import('#controllers/admin_quotes_controller'),
   AdminUrlDomains: () => import('#controllers/admin_url_domains_controller'),
   AdminVendorPayouts: () => import('#controllers/admin_vendor_payouts_controller'),

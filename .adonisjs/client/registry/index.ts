@@ -378,6 +378,18 @@ const routes = {
     tokens: [{"old":"/v1/vendor/orders/:uuid/ready-to-ship","type":0,"val":"v1","end":""},{"old":"/v1/vendor/orders/:uuid/ready-to-ship","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/orders/:uuid/ready-to-ship","type":0,"val":"orders","end":""},{"old":"/v1/vendor/orders/:uuid/ready-to-ship","type":1,"val":"uuid","end":""},{"old":"/v1/vendor/orders/:uuid/ready-to-ship","type":0,"val":"ready-to-ship","end":""}],
     types: placeholder as Registry['vendor.vendor_orders.ready_to_ship']['types'],
   },
+  'vendor.vendor_orders.tracking': {
+    methods: ["POST"],
+    pattern: '/v1/vendor/orders/:uuid/tracking',
+    tokens: [{"old":"/v1/vendor/orders/:uuid/tracking","type":0,"val":"v1","end":""},{"old":"/v1/vendor/orders/:uuid/tracking","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/orders/:uuid/tracking","type":0,"val":"orders","end":""},{"old":"/v1/vendor/orders/:uuid/tracking","type":1,"val":"uuid","end":""},{"old":"/v1/vendor/orders/:uuid/tracking","type":0,"val":"tracking","end":""}],
+    types: placeholder as Registry['vendor.vendor_orders.tracking']['types'],
+  },
+  'vendor.vendor_orders.cancel': {
+    methods: ["POST"],
+    pattern: '/v1/vendor/orders/:uuid/cancel',
+    tokens: [{"old":"/v1/vendor/orders/:uuid/cancel","type":0,"val":"v1","end":""},{"old":"/v1/vendor/orders/:uuid/cancel","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/orders/:uuid/cancel","type":0,"val":"orders","end":""},{"old":"/v1/vendor/orders/:uuid/cancel","type":1,"val":"uuid","end":""},{"old":"/v1/vendor/orders/:uuid/cancel","type":0,"val":"cancel","end":""}],
+    types: placeholder as Registry['vendor.vendor_orders.cancel']['types'],
+  },
   'vendor.vendor_shipments.index': {
     methods: ["GET","HEAD"],
     pattern: '/v1/vendor/orders/:uuid/shipments',
@@ -629,6 +641,18 @@ const routes = {
     pattern: '/v1/admin/quotes/needs-review',
     tokens: [{"old":"/v1/admin/quotes/needs-review","type":0,"val":"v1","end":""},{"old":"/v1/admin/quotes/needs-review","type":0,"val":"admin","end":""},{"old":"/v1/admin/quotes/needs-review","type":0,"val":"quotes","end":""},{"old":"/v1/admin/quotes/needs-review","type":0,"val":"needs-review","end":""}],
     types: placeholder as Registry['admin.admin_quotes.needs_review']['types'],
+  },
+  'admin.admin_orders.refund': {
+    methods: ["POST"],
+    pattern: '/v1/admin/orders/:uuid/refund',
+    tokens: [{"old":"/v1/admin/orders/:uuid/refund","type":0,"val":"v1","end":""},{"old":"/v1/admin/orders/:uuid/refund","type":0,"val":"admin","end":""},{"old":"/v1/admin/orders/:uuid/refund","type":0,"val":"orders","end":""},{"old":"/v1/admin/orders/:uuid/refund","type":1,"val":"uuid","end":""},{"old":"/v1/admin/orders/:uuid/refund","type":0,"val":"refund","end":""}],
+    types: placeholder as Registry['admin.admin_orders.refund']['types'],
+  },
+  'admin.admin_orders.mark_delivered': {
+    methods: ["POST"],
+    pattern: '/v1/admin/orders/:uuid/mark-delivered',
+    tokens: [{"old":"/v1/admin/orders/:uuid/mark-delivered","type":0,"val":"v1","end":""},{"old":"/v1/admin/orders/:uuid/mark-delivered","type":0,"val":"admin","end":""},{"old":"/v1/admin/orders/:uuid/mark-delivered","type":0,"val":"orders","end":""},{"old":"/v1/admin/orders/:uuid/mark-delivered","type":1,"val":"uuid","end":""},{"old":"/v1/admin/orders/:uuid/mark-delivered","type":0,"val":"mark-delivered","end":""}],
+    types: placeholder as Registry['admin.admin_orders.mark_delivered']['types'],
   },
   'admin.admin_quotes.split': {
     methods: ["POST"],

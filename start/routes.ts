@@ -288,6 +288,11 @@ router
         router.patch('orders/:uuid/accept', [controllers.VendorOrders, 'accept'])
         router.patch('orders/:uuid/start-production', [controllers.VendorOrders, 'startProduction'])
         router.patch('orders/:uuid/ready-to-ship', [controllers.VendorOrders, 'readyToShip'])
+        // Manual orders: the vendor ships with their own carrier and enters
+        // the tracking number, or cancels before shipping (full refund) - see
+        // manual_order_service.ts.
+        router.post('orders/:uuid/tracking', [controllers.VendorOrders, 'tracking'])
+        router.post('orders/:uuid/cancel', [controllers.VendorOrders, 'cancel'])
 
         // Instant-quote shipping labels, bought on MakeXYZ's EasyPost account
         // (see shipment_service.ts).
@@ -399,6 +404,10 @@ router
     router
       .group(() => {
         router.get('quotes/needs-review', [controllers.AdminQuotes, 'needsReview'])
+        // Refunds through the payment provider (full or partial), and
+        // confirming a delivery the carrier never reported.
+        router.post('orders/:uuid/refund', [controllers.AdminOrders, 'refund'])
+        router.post('orders/:uuid/mark-delivered', [controllers.AdminOrders, 'markDelivered'])
         router.post('quotes/:uuid/split', [controllers.AdminQuotes, 'split'])
 
         router.get('payouts', [controllers.AdminVendorPayouts, 'index'])

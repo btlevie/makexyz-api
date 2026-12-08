@@ -375,6 +375,11 @@ Refund records preserve:
 * Reason
 * Timestamps
 
+Refund rows are only ever written by the payment provider's webhook (`refund_service.ts#recordRefund`), whether the refund came from the provider's dashboard or from the app. The app issues refunds through the provider (`issueRefund`) when a vendor cancels a manual order before shipping (always a full refund), or when an admin refunds an order (`POST /v1/admin/orders/:uuid/refund`, full or partial):
+* Each issue is recorded as a `refund_issued` audit event on the payment.
+* The amount can't exceed what's still refundable: the payment, less the larger of what was issued and what was recorded.
+* The idempotency key is derived from the payment and how many refunds came before, so a retry or double-click never refunds twice.
+
 ---
 
 # Orders
@@ -555,7 +560,7 @@ Statuses:
 
 ## Instant-Quote Shipping (EasyPost)
 
-Orders from instant-quote projects (`projects.source = 'instant_quote'`) ship on **MakeXYZ's own EasyPost account**. Orders from manual projects are not eligible — those vendors ship on their own accounts, outside this system.
+Orders from instant-quote projects (`projects.source = 'instant_quote'`) ship on **MakeXYZ's own EasyPost account**. Orders from manual projects are not eligible for those labels. Their vendors ship with their own carrier and enter the tracking number (`POST /v1/vendor/orders/:uuid/tracking`, from `ready_to_ship`). That creates a `shipments` row with `source = 'vendor_tracking'`, already `shipped`, and a standalone EasyPost Tracker (`easypost_tracker_id`), and moves the order to `shipped`. The tracker's webhooks then deliver the order through the same path as a bought label. Parcel dimensions are optional for these rows.
 
 * **Origin and return address are always MakeXYZ's** (configured via `MAKEXYZ_SHIP_FROM_*` env vars), never the vendor's own address.
 * **The vendor never picks a carrier service.** The customer already paid for one at checkout (`orders.shipping_method`), so the cheapest carrier rate that satisfies it is bought automatically: `ups_2day` → UPS 2nd Day Air, `ups_overnight` → UPS Next Day Air, `free` → cheapest USPS, `international_expedited` → cheapest of an allowlist of expedited international services.
@@ -577,8 +582,10 @@ Tracker events are applied forward-only (EasyPost doesn't guarantee ordering), a
 
 Order delivery starts the vendor payout clock: the delivery transition sets the order's payout `eligible_at` (delivered_at + the vendor's hold period) in the same transaction as `orders.delivered_at` and the `shipped → delivered` status history row. The only source of delivery is an EasyPost `delivered` tracker event.
 
-* A later full refund moves an order to `refunded` from any status, including `delivered`; the payout job checks the order's current status and cancels the payout if it hasn't been sent.
+* A later full refund moves an order to `refunded` from any status, including `delivered`; the payout job checks the order's current status and cancels the payout if it hasn't been sent. A vendor cancelling a manual order before shipping cancels its payout at once.
 * A tracker that never reports `delivered` (lost package, carrier gap) leaves the order `shipped` and its payout `pending` without an `eligible_at`; `shipments.tracker_status` records the last carrier status so such cases can be found.
+* Vendor-entered tracking that's still unconfirmed 21 days after shipping opens an `unconfirmed_delivery` moderation case (daily `FlagUnconfirmedDeliveries`). An admin either confirms delivery (`POST /v1/admin/orders/:uuid/mark-delivered`), which is the delivery transition above (`changed_by_id` = the admin), or refunds. A manual order's payout therefore needs carrier-confirmed delivery or an admin's decision.
+* The tracker webhook matches a shipment by tracker id first, then by EasyPost shipment id, then by tracking code.
 * Label cost (`shipping_labels.cost`) is MakeXYZ's cost and is not deducted from vendor payouts.
 
 ---
