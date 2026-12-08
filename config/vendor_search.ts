@@ -83,6 +83,28 @@ const vendorSearchConfig = {
       servedAreaMax: 15,
     },
   },
+  /** Vendor ratings (docs/plans/manual_quotes.md, 2b). */
+  ratings: {
+    /** A delivered order can be rated for this long after delivery ... */
+    windowDays: 60,
+    /** ... and a rating edited for this long after it was given. */
+    editDays: 14,
+    maxBodyLength: 1000,
+    /** Rating-request emails, in days after delivery (the first and two reminders). */
+    requestDays: [3, 7, 14],
+    publicListLimit: 50,
+    /** This many 5-star ratings on one vendor ... */
+    burstFiveStarCount: 3,
+    /** ... within this many days ... */
+    burstWindowDays: 7,
+    /** ... from accounts younger than this opens a case. */
+    burstNewAccountDays: 14,
+    /** A vendor's customer rating at or below this is "low" ... */
+    lowCustomerStars: 2,
+    /** ... and this many vendors giving one within customerWindowDays opens a case. */
+    lowCustomerVendors: 2,
+    customerWindowDays: 180,
+  },
 }
 
 export default vendorSearchConfig

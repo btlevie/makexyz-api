@@ -115,7 +115,8 @@ async function openSubjectCase(
   subject: ContentSubject,
   source: keyof typeof PRIORITY,
   outcome: ModerationOutcome,
-  trx: TransactionClientContract
+  trx: TransactionClientContract,
+  extraDetails: Record<string, unknown> = {}
 ) {
   await ModerationCase.create(
     {
@@ -133,6 +134,7 @@ async function openSubjectCase(
         subject: subject.type,
         reasonCode: outcome.reasonCode,
         decision: outcome.decision,
+        ...extraDetails,
       },
     },
     { client: trx }
@@ -147,7 +149,12 @@ async function openSubjectCase(
 export async function moderateContent(
   subject: ContentSubject,
   text: string,
-  options: { senderRole?: 'vendor' | 'customer'; supersede?: boolean } = {}
+  options: {
+    senderRole?: 'vendor' | 'customer'
+    supersede?: boolean
+    /** Merged into any case's details - e.g. which part of a rating it's about. */
+    caseDetails?: Record<string, unknown>
+  } = {}
 ): Promise<ContentModerationResult> {
   const senderRole = options.senderRole ?? (subject.vendorId ? 'vendor' : 'customer')
   const tier = await effectiveTrustTier({
@@ -172,11 +179,11 @@ export async function moderateContent(
     }
     await recordSubjectEvaluation(subject, outcome, trx)
     if (status === 'blocked' && outcome.caseSource) {
-      await openSubjectCase(subject, outcome.caseSource, outcome, trx)
+      await openSubjectCase(subject, outcome.caseSource, outcome, trx, options.caseDetails)
     } else if (status === 'pending_review') {
-      await openSubjectCase(subject, 'auto_hold', outcome, trx)
+      await openSubjectCase(subject, 'auto_hold', outcome, trx, options.caseDetails)
     } else if (outcome.decision === 'flag') {
-      await openSubjectCase(subject, 'auto_flag', outcome, trx)
+      await openSubjectCase(subject, 'auto_flag', outcome, trx, options.caseDetails)
     }
   })
 

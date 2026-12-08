@@ -106,6 +106,18 @@ export interface ApiDefinition {
   vendors: {
     search: typeof routes['vendors.search']
     show: typeof routes['vendors.show']
+    similar: typeof routes['vendors.similar']
+  }
+  vendorRatings: {
+    index: typeof routes['vendor_ratings.index']
+  }
+  ratings: {
+    guest: typeof routes['ratings.guest']
+    vendorRatings: {
+      show: typeof routes['ratings.vendor_ratings.show']
+      store: typeof routes['ratings.vendor_ratings.store']
+      update: typeof routes['ratings.vendor_ratings.update']
+    }
   }
   locations: {
     index: typeof routes['locations.index']
@@ -126,6 +138,12 @@ export interface ApiDefinition {
       readyToShip: typeof routes['vendor.vendor_orders.ready_to_ship']
       tracking: typeof routes['vendor.vendor_orders.tracking']
       cancel: typeof routes['vendor.vendor_orders.cancel']
+    }
+    vendorRatings: {
+      vendorIndex: typeof routes['vendor.vendor_ratings.vendor_index']
+      reply: typeof routes['vendor.vendor_ratings.reply']
+      report: typeof routes['vendor.vendor_ratings.report']
+      rateCustomer: typeof routes['vendor.vendor_ratings.rate_customer']
     }
     vendorShipments: {
       index: typeof routes['vendor.vendor_shipments.index']

@@ -57,6 +57,12 @@ export type ScannedRoutes = {
     'links.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'vendors.search': { paramsTuple?: []; params?: {} }
     'vendors.show': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
+    'vendor_ratings.index': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
+    'vendors.similar': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
+    'ratings.guest': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'ratings.vendor_ratings.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'ratings.vendor_ratings.store': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'ratings.vendor_ratings.update': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'locations.index': { paramsTuple?: []; params?: {} }
     'locations.show': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
     'landing_visits.store': { paramsTuple?: []; params?: {} }
@@ -68,6 +74,10 @@ export type ScannedRoutes = {
     'vendor.vendor_orders.ready_to_ship': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_orders.tracking': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_orders.cancel': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'vendor.vendor_ratings.vendor_index': { paramsTuple?: []; params?: {} }
+    'vendor.vendor_ratings.reply': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'vendor.vendor_ratings.report': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'vendor.vendor_ratings.rate_customer': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_shipments.index': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_shipments.store': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_shipments.void': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'shipmentUuid': ParamValue} }
@@ -190,11 +200,15 @@ export type ScannedRoutes = {
     'messaging.conversation_attachments.show': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'attachmentUuid': ParamValue} }
     'links.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'vendors.show': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
+    'vendor_ratings.index': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
+    'vendors.similar': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
+    'ratings.vendor_ratings.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'locations.index': { paramsTuple?: []; params?: {} }
     'locations.show': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
     'shipping_options.index': { paramsTuple?: []; params?: {} }
     'vendor.vendor_orders.index': { paramsTuple?: []; params?: {} }
     'vendor.vendor_orders.active': { paramsTuple?: []; params?: {} }
+    'vendor.vendor_ratings.vendor_index': { paramsTuple?: []; params?: {} }
     'vendor.vendor_shipments.index': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_payouts.index': { paramsTuple?: []; params?: {} }
     'vendor.vendor_payout_methods.show': { paramsTuple?: []; params?: {} }
@@ -250,11 +264,15 @@ export type ScannedRoutes = {
     'messaging.conversation_attachments.show': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'attachmentUuid': ParamValue} }
     'links.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'vendors.show': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
+    'vendor_ratings.index': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
+    'vendors.similar': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
+    'ratings.vendor_ratings.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'locations.index': { paramsTuple?: []; params?: {} }
     'locations.show': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
     'shipping_options.index': { paramsTuple?: []; params?: {} }
     'vendor.vendor_orders.index': { paramsTuple?: []; params?: {} }
     'vendor.vendor_orders.active': { paramsTuple?: []; params?: {} }
+    'vendor.vendor_ratings.vendor_index': { paramsTuple?: []; params?: {} }
     'vendor.vendor_shipments.index': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_payouts.index': { paramsTuple?: []; params?: {} }
     'vendor.vendor_payout_methods.show': { paramsTuple?: []; params?: {} }
@@ -316,9 +334,14 @@ export type ScannedRoutes = {
     'messaging.conversation_attachments.complete': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'attachmentUuid': ParamValue} }
     'messaging.inquiries.store': { paramsTuple: [ParamValue]; params: {'vendorUuid': ParamValue} }
     'vendors.search': { paramsTuple?: []; params?: {} }
+    'ratings.guest': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'ratings.vendor_ratings.store': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'landing_visits.store': { paramsTuple?: []; params?: {} }
     'vendor.vendor_orders.tracking': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_orders.cancel': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'vendor.vendor_ratings.reply': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'vendor.vendor_ratings.report': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'vendor.vendor_ratings.rate_customer': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_shipments.store': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_shipments.void': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'shipmentUuid': ParamValue} }
     'vendor.vendor_payout_methods.start_stripe': { paramsTuple?: []; params?: {} }
@@ -377,6 +400,7 @@ export type ScannedRoutes = {
     'projects.quotes.configure': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.update_quantities': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.accept': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
+    'ratings.vendor_ratings.update': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_orders.accept': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_orders.start_production': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_orders.ready_to_ship': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }

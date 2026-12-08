@@ -390,5 +390,24 @@ export default {
         },
       },
     },
+    ['vendor_ratings']: {
+      columns: {
+        ['body_visibility']: {
+          tsType: "'public' | 'staff_only'",
+        },
+        ['body_status']: {
+          tsType: "'approved' | 'pending_review' | 'rejected'",
+        },
+        ['status']: {
+          tsType: "'visible' | 'hidden'",
+        },
+        ['vendor_reply_status']: {
+          tsType: "'approved' | 'pending_review' | 'rejected'",
+        },
+        ['source']: {
+          tsType: "'order' | 'legacy'",
+        },
+      },
+    },
   },
 } satisfies SchemaRules

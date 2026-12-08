@@ -40,6 +40,7 @@ import CaptureManualOrders from '#jobs/capture_manual_orders'
 import FlagUnconfirmedDeliveries from '#jobs/flag_unconfirmed_deliveries'
 import ScoreCityPages from '#jobs/score_city_pages'
 import LocationCandidatesDigest from '#jobs/location_candidates_digest'
+import SendRatingRequests from '#jobs/send_rating_requests'
 
 /**
  * Abandoned instant-quote cleanup, in two stages so it stays reversible for a
@@ -168,3 +169,9 @@ FlagUnconfirmedDeliveries.schedule({}).id('flag-unconfirmed-deliveries').cron('4
  */
 ScoreCityPages.schedule({}).id('score-city-pages').cron('15 5 * * 1').run()
 LocationCandidatesDigest.schedule({}).id('location-candidates-digest').cron('0 9 * * 1').run()
+
+/**
+ * Daily: rating-request emails for delivered orders (days 3, 7, 14). Each
+ * send bumps the order's request count, so overlap can't double-send.
+ */
+SendRatingRequests.schedule({}).id('send-rating-requests').cron('0 15 * * *').run()

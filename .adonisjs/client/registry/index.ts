@@ -324,6 +324,42 @@ const routes = {
     tokens: [{"old":"/v1/vendors/:slug","type":0,"val":"v1","end":""},{"old":"/v1/vendors/:slug","type":0,"val":"vendors","end":""},{"old":"/v1/vendors/:slug","type":1,"val":"slug","end":""}],
     types: placeholder as Registry['vendors.show']['types'],
   },
+  'vendor_ratings.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/vendors/:slug/ratings',
+    tokens: [{"old":"/v1/vendors/:slug/ratings","type":0,"val":"v1","end":""},{"old":"/v1/vendors/:slug/ratings","type":0,"val":"vendors","end":""},{"old":"/v1/vendors/:slug/ratings","type":1,"val":"slug","end":""},{"old":"/v1/vendors/:slug/ratings","type":0,"val":"ratings","end":""}],
+    types: placeholder as Registry['vendor_ratings.index']['types'],
+  },
+  'vendors.similar': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/vendors/:slug/similar',
+    tokens: [{"old":"/v1/vendors/:slug/similar","type":0,"val":"v1","end":""},{"old":"/v1/vendors/:slug/similar","type":0,"val":"vendors","end":""},{"old":"/v1/vendors/:slug/similar","type":1,"val":"slug","end":""},{"old":"/v1/vendors/:slug/similar","type":0,"val":"similar","end":""}],
+    types: placeholder as Registry['vendors.similar']['types'],
+  },
+  'ratings.guest': {
+    methods: ["POST"],
+    pattern: '/v1/ratings/orders/:uuid',
+    tokens: [{"old":"/v1/ratings/orders/:uuid","type":0,"val":"v1","end":""},{"old":"/v1/ratings/orders/:uuid","type":0,"val":"ratings","end":""},{"old":"/v1/ratings/orders/:uuid","type":0,"val":"orders","end":""},{"old":"/v1/ratings/orders/:uuid","type":1,"val":"uuid","end":""}],
+    types: placeholder as Registry['ratings.guest']['types'],
+  },
+  'ratings.vendor_ratings.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/orders/:uuid/rating',
+    tokens: [{"old":"/v1/orders/:uuid/rating","type":0,"val":"v1","end":""},{"old":"/v1/orders/:uuid/rating","type":0,"val":"orders","end":""},{"old":"/v1/orders/:uuid/rating","type":1,"val":"uuid","end":""},{"old":"/v1/orders/:uuid/rating","type":0,"val":"rating","end":""}],
+    types: placeholder as Registry['ratings.vendor_ratings.show']['types'],
+  },
+  'ratings.vendor_ratings.store': {
+    methods: ["POST"],
+    pattern: '/v1/orders/:uuid/rating',
+    tokens: [{"old":"/v1/orders/:uuid/rating","type":0,"val":"v1","end":""},{"old":"/v1/orders/:uuid/rating","type":0,"val":"orders","end":""},{"old":"/v1/orders/:uuid/rating","type":1,"val":"uuid","end":""},{"old":"/v1/orders/:uuid/rating","type":0,"val":"rating","end":""}],
+    types: placeholder as Registry['ratings.vendor_ratings.store']['types'],
+  },
+  'ratings.vendor_ratings.update': {
+    methods: ["PATCH"],
+    pattern: '/v1/orders/:uuid/rating',
+    tokens: [{"old":"/v1/orders/:uuid/rating","type":0,"val":"v1","end":""},{"old":"/v1/orders/:uuid/rating","type":0,"val":"orders","end":""},{"old":"/v1/orders/:uuid/rating","type":1,"val":"uuid","end":""},{"old":"/v1/orders/:uuid/rating","type":0,"val":"rating","end":""}],
+    types: placeholder as Registry['ratings.vendor_ratings.update']['types'],
+  },
   'locations.index': {
     methods: ["GET","HEAD"],
     pattern: '/v1/locations',
@@ -389,6 +425,30 @@ const routes = {
     pattern: '/v1/vendor/orders/:uuid/cancel',
     tokens: [{"old":"/v1/vendor/orders/:uuid/cancel","type":0,"val":"v1","end":""},{"old":"/v1/vendor/orders/:uuid/cancel","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/orders/:uuid/cancel","type":0,"val":"orders","end":""},{"old":"/v1/vendor/orders/:uuid/cancel","type":1,"val":"uuid","end":""},{"old":"/v1/vendor/orders/:uuid/cancel","type":0,"val":"cancel","end":""}],
     types: placeholder as Registry['vendor.vendor_orders.cancel']['types'],
+  },
+  'vendor.vendor_ratings.vendor_index': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/vendor/ratings',
+    tokens: [{"old":"/v1/vendor/ratings","type":0,"val":"v1","end":""},{"old":"/v1/vendor/ratings","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/ratings","type":0,"val":"ratings","end":""}],
+    types: placeholder as Registry['vendor.vendor_ratings.vendor_index']['types'],
+  },
+  'vendor.vendor_ratings.reply': {
+    methods: ["POST"],
+    pattern: '/v1/vendor/ratings/:uuid/reply',
+    tokens: [{"old":"/v1/vendor/ratings/:uuid/reply","type":0,"val":"v1","end":""},{"old":"/v1/vendor/ratings/:uuid/reply","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/ratings/:uuid/reply","type":0,"val":"ratings","end":""},{"old":"/v1/vendor/ratings/:uuid/reply","type":1,"val":"uuid","end":""},{"old":"/v1/vendor/ratings/:uuid/reply","type":0,"val":"reply","end":""}],
+    types: placeholder as Registry['vendor.vendor_ratings.reply']['types'],
+  },
+  'vendor.vendor_ratings.report': {
+    methods: ["POST"],
+    pattern: '/v1/vendor/ratings/:uuid/report',
+    tokens: [{"old":"/v1/vendor/ratings/:uuid/report","type":0,"val":"v1","end":""},{"old":"/v1/vendor/ratings/:uuid/report","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/ratings/:uuid/report","type":0,"val":"ratings","end":""},{"old":"/v1/vendor/ratings/:uuid/report","type":1,"val":"uuid","end":""},{"old":"/v1/vendor/ratings/:uuid/report","type":0,"val":"report","end":""}],
+    types: placeholder as Registry['vendor.vendor_ratings.report']['types'],
+  },
+  'vendor.vendor_ratings.rate_customer': {
+    methods: ["POST"],
+    pattern: '/v1/vendor/orders/:uuid/customer-rating',
+    tokens: [{"old":"/v1/vendor/orders/:uuid/customer-rating","type":0,"val":"v1","end":""},{"old":"/v1/vendor/orders/:uuid/customer-rating","type":0,"val":"vendor","end":""},{"old":"/v1/vendor/orders/:uuid/customer-rating","type":0,"val":"orders","end":""},{"old":"/v1/vendor/orders/:uuid/customer-rating","type":1,"val":"uuid","end":""},{"old":"/v1/vendor/orders/:uuid/customer-rating","type":0,"val":"customer-rating","end":""}],
+    types: placeholder as Registry['vendor.vendor_ratings.rate_customer']['types'],
   },
   'vendor.vendor_shipments.index': {
     methods: ["GET","HEAD"],

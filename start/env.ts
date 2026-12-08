@@ -328,6 +328,13 @@ export default await Env.create(new URL('../', import.meta.url), {
   | domain property, or 'https://www.makexyz.com/' for a URL-prefix one -
   | the wrong form returns 403.
   */
+  /*
+  | RATINGS_URL is the frontend page for rating a delivered order. Rating
+  | requests link account customers to `${RATINGS_URL}?order=<order uuid>`
+  | and guests to `${RATINGS_URL}?link=<signed API path>` (stars only, no
+  | account needed).
+  */
+  RATINGS_URL: Env.schema.string.optionalWhen(() => process.env.NODE_ENV !== 'production'),
   GSC_SERVICE_ACCOUNT_KEY_BASE64: Env.schema.string.optional(),
   GSC_SITE_URL: Env.schema.string.optional(),
 })

@@ -55,6 +55,7 @@ export const controllers = {
   VendorPayoutMethods: () => import('#controllers/vendor_payout_methods_controller'),
   VendorPayouts: () => import('#controllers/vendor_payouts_controller'),
   VendorProfile: () => import('#controllers/vendor_profile_controller'),
+  VendorRatings: () => import('#controllers/vendor_ratings_controller'),
   VendorShipments: () => import('#controllers/vendor_shipments_controller'),
   Vendors: () => import('#controllers/vendors_controller'),
 }

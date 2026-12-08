@@ -643,6 +643,78 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendors_controller').default['show']>>>
     }
   }
+  'vendor_ratings.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/vendors/:slug/ratings'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { slug: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['index']>>>
+    }
+  }
+  'vendors.similar': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/vendors/:slug/similar'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { slug: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendors_controller').default['similar']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendors_controller').default['similar']>>>
+    }
+  }
+  'ratings.guest': {
+    methods: ["POST"]
+    pattern: '/v1/ratings/orders/:uuid'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vendor_rating').guestRatingValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vendor_rating').guestRatingValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['storeGuest']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['storeGuest']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'ratings.vendor_ratings.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/orders/:uuid/rating'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['show']>>>
+    }
+  }
+  'ratings.vendor_ratings.store': {
+    methods: ["POST"]
+    pattern: '/v1/orders/:uuid/rating'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vendor_rating').createRatingValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vendor_rating').createRatingValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'ratings.vendor_ratings.update': {
+    methods: ["PATCH"]
+    pattern: '/v1/orders/:uuid/rating'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vendor_rating').updateRatingValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vendor_rating').updateRatingValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'locations.index': {
     methods: ["GET","HEAD"]
     pattern: '/v1/locations'
@@ -773,6 +845,54 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/manual_order').vendorCancelOrderValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_orders_controller').default['cancel']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_orders_controller').default['cancel']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'vendor.vendor_ratings.vendor_index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/vendor/ratings'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['vendorIndex']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['vendorIndex']>>>
+    }
+  }
+  'vendor.vendor_ratings.reply': {
+    methods: ["POST"]
+    pattern: '/v1/vendor/ratings/:uuid/reply'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vendor_rating').ratingReplyValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vendor_rating').ratingReplyValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['reply']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['reply']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'vendor.vendor_ratings.report': {
+    methods: ["POST"]
+    pattern: '/v1/vendor/ratings/:uuid/report'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vendor_rating').ratingReportValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vendor_rating').ratingReportValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['report']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['report']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'vendor.vendor_ratings.rate_customer': {
+    methods: ["POST"]
+    pattern: '/v1/vendor/orders/:uuid/customer-rating'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/vendor_rating').customerRatingValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/vendor_rating').customerRatingValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['rateCustomer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendor_ratings_controller').default['rateCustomer']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'vendor.vendor_shipments.index': {

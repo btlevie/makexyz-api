@@ -38,6 +38,8 @@ import Quote from '#models/quote'
 import { completeHeldSend, returnHeldQuoteToDraft } from '#services/manual_quote_service'
 import ProjectFile from '#models/project_file'
 import { clearFileNameFlag, confirmFileNameFlag } from '#services/file_name_moderation_service'
+import VendorRating from '#models/vendor_rating'
+import { decideRatingCase } from '#services/vendor_rating_service'
 
 export const MODERATOR_BLOCK_REASON =
   "This message wasn't delivered because it doesn't follow MakeXYZ's messaging rules."
@@ -158,6 +160,17 @@ async function decideSubject(
     if (decision === 'approve') await clearFileNameFlag(file)
     else await confirmFileNameFlag(file)
     return { type: 'project_file', uuid: file.uuid }
+  }
+  if (moderationCase.subjectType === 'vendor_rating') {
+    // Which part: the customer's text, the vendor's reply, or a report of
+    // the whole rating (blocking a report hides it).
+    const rating = await VendorRating.find(moderationCase.subjectId)
+    if (!rating) return null
+    const part = (moderationCase.details as any)?.part
+    if (part === 'body' || part === 'reply' || part === 'report') {
+      await decideRatingCase(rating, part, decision)
+    }
+    return { type: 'vendor_rating', uuid: rating.uuid }
   }
   return null
 }

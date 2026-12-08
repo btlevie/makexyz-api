@@ -3,6 +3,7 @@ import Customer from '#models/customer'
 import { loadDirectoryData, findListedBySlug } from '#services/vendor_profile_service'
 import {
   searchVendors,
+  similarVendors,
   UnknownMaterialError,
   type SearchInput,
 } from '#services/vendor_search_service'
@@ -68,5 +69,22 @@ export default class VendorsController {
     const loaded = await loadDirectoryData([vendor.id], { withPortfolio: true })
     const directory = loaded.get(vendor.id)!
     return await serialize(PublicVendorProfileTransformer.transform({ vendor, directory }))
+  }
+
+  /**
+   * GET /v1/vendors/:slug/similar - up to 4 vendors offering the same
+   * service, ranked around this vendor's city; a signed-in customer's
+   * existing inquiries are left out.
+   */
+  async similar({ auth, params, response, serialize }: HttpContext) {
+    const vendor = await findListedBySlug(String(params.slug).toLowerCase())
+    if (!vendor) {
+      return response.notFound({ error: 'Vendor not found' })
+    }
+    const user = auth.user
+    const customer =
+      user && user.role === 'customer' ? await Customer.findBy('userId', user.id) : null
+    const cards = await similarVendors(vendor, customer?.id ?? null)
+    return await serialize(VendorDirectoryCardTransformer.transform(cards))
   }
 }

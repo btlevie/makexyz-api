@@ -1,6 +1,7 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import type ModerationCase from '#models/moderation_case'
 import ProjectFile from '#models/project_file'
+import VendorRating from '#models/vendor_rating'
 import Vendor from '#models/vendor'
 import VendorImage from '#models/vendor_image'
 import AdminMessageTransformer from '#transformers/admin_message_transformer'
@@ -51,6 +52,26 @@ async function subjectOf(moderationCase: ModerationCase) {
           fileName: file.originalName,
           projectUuid: file.project?.uuid ?? null,
           moderationFlag: file.moderationFlag,
+        }
+      : null
+  }
+  if (moderationCase.subjectType === 'vendor_rating') {
+    const rating = await VendorRating.query()
+      .where('id', moderationCase.subjectId)
+      .preload('vendor')
+      .first()
+    return rating
+      ? {
+          type: 'vendor_rating',
+          ratingUuid: rating.uuid,
+          vendorUuid: rating.vendor.uuid,
+          part: (moderationCase.details as any)?.part ?? null,
+          stars: rating.stars,
+          body: rating.body,
+          bodyStatus: rating.bodyStatus,
+          vendorReply: rating.vendorReply,
+          vendorReplyStatus: rating.vendorReplyStatus,
+          status: rating.status,
         }
       : null
   }

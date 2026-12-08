@@ -263,6 +263,25 @@ router
     // and caches. Nothing here returns coordinates or street addresses.
     router.post('vendors/search', [controllers.Vendors, 'search']).use(vendorSearchThrottle)
     router.get('vendors/:slug', [controllers.Vendors, 'show'])
+    // A listed vendor's ratings, and similar vendors (shown after an inquiry).
+    router.get('vendors/:slug/ratings', [controllers.VendorRatings, 'index'])
+    router.get('vendors/:slug/similar', [controllers.Vendors, 'similar'])
+    // A guest's star rating from the signed link in a rating-request email -
+    // authorized by the signature, checked in the controller.
+    router
+      .post('ratings/orders/:uuid', [controllers.VendorRatings, 'storeGuest'])
+      .as('ratings.guest')
+      .use(landingVisitThrottle)
+
+    // The customer rating a delivered order (vendor_rating_service.ts).
+    router
+      .group(() => {
+        router.get('orders/:uuid/rating', [controllers.VendorRatings, 'show'])
+        router.post('orders/:uuid/rating', [controllers.VendorRatings, 'store'])
+        router.patch('orders/:uuid/rating', [controllers.VendorRatings, 'update'])
+      })
+      .as('ratings')
+      .use(middleware.auth())
     // City pages: the indexable ones (sitemap, city index), and any one by slug.
     router.get('locations', [controllers.Locations, 'index'])
     router.get('locations/:slug', [controllers.Locations, 'show'])
@@ -293,6 +312,12 @@ router
         // manual_order_service.ts.
         router.post('orders/:uuid/tracking', [controllers.VendorOrders, 'tracking'])
         router.post('orders/:uuid/cancel', [controllers.VendorOrders, 'cancel'])
+        // Ratings: the vendor's own, a reply, a report, and their private
+        // rating of the customer after delivery.
+        router.get('ratings', [controllers.VendorRatings, 'vendorIndex'])
+        router.post('ratings/:uuid/reply', [controllers.VendorRatings, 'reply'])
+        router.post('ratings/:uuid/report', [controllers.VendorRatings, 'report'])
+        router.post('orders/:uuid/customer-rating', [controllers.VendorRatings, 'rateCustomer'])
 
         // Instant-quote shipping labels, bought on MakeXYZ's EasyPost account
         // (see shipment_service.ts).

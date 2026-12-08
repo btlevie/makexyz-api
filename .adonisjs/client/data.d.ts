@@ -42,6 +42,7 @@ import type VendorPayoutMethodTransformer from '#transformers/vendor_payout_meth
 import type VendorPayoutRateTransformer from '#transformers/vendor_payout_rate_transformer'
 import type VendorPayoutTransformer from '#transformers/vendor_payout_transformer'
 import type VendorProfileTransformer from '#transformers/vendor_profile_transformer'
+import type VendorRatingTransformer from '#transformers/vendor_rating_transformer'
 import type VendorShipmentTransformer from '#transformers/vendor_shipment_transformer'
 
 export namespace Data {
@@ -192,6 +193,10 @@ export namespace Data {
   export type VendorProfile = InferData<VendorProfileTransformer>
   export namespace VendorProfile {
     export type Variants = InferVariants<VendorProfileTransformer>
+  }
+  export type VendorRating = InferData<VendorRatingTransformer>
+  export namespace VendorRating {
+    export type Variants = InferVariants<VendorRatingTransformer>
   }
   export type VendorShipment = InferData<VendorShipmentTransformer>
   export namespace VendorShipment {

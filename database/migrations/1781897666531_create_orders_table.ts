@@ -21,6 +21,10 @@ export default class extends BaseSchema {
       // delivered_at anchors the vendor payout timeline.
       table.timestamp('shipped_at').nullable()
       table.timestamp('delivered_at').nullable()
+      // Rating-request emails sent after delivery (vendor_rating_service.ts) -
+      // up to 3 (days 3, 7 and 14), making the daily job idempotent.
+      table.integer('rating_request_count').notNullable().defaultTo(0)
+      table.timestamp('rating_last_requested_at').nullable()
 
       table.timestamp('created_at')
       table.timestamp('updated_at')

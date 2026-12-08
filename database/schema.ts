@@ -212,6 +212,27 @@ export class ConversationSchema extends BaseModel {
   declare vendorId: number | null
 }
 
+export class CustomerRatingSchema extends BaseModel {
+  static $columns = ['createdAt', 'customerId', 'id', 'note', 'orderId', 'stars', 'updatedAt', 'vendorId'] as const
+  $columns = CustomerRatingSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime | null
+  @column()
+  declare customerId: number
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare note: string | null
+  @column()
+  declare orderId: number
+  @column()
+  declare stars: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare vendorId: number
+}
+
 export class CustomerSchema extends BaseModel {
   static $columns = ['companyName', 'createdAt', 'email', 'firstName', 'id', 'lastName', 'marketingOptIn', 'marketingOptInUpdatedAt', 'paypalCustomerId', 'quickbooksCustomerId', 'stripeCustomerId', 'updatedAt', 'userId', 'uuid'] as const
   $columns = CustomerSchema.$columns
@@ -899,7 +920,7 @@ export class OrderStatusHistorySchema extends BaseModel {
 }
 
 export class OrderSchema extends BaseModel {
-  static $columns = ['addressId', 'createdAt', 'customerId', 'deliveredAt', 'externalReference', 'id', 'orderNumber', 'productionTimeBusinessDays', 'productionTimeFeeAmount', 'projectId', 'quoteId', 'routingExpiresAt', 'routingStage', 'shippedAt', 'shippingFeeAmount', 'shippingMethod', 'status', 'subtotal', 'tax', 'total', 'updatedAt', 'uuid', 'vendorId'] as const
+  static $columns = ['addressId', 'createdAt', 'customerId', 'deliveredAt', 'externalReference', 'id', 'orderNumber', 'productionTimeBusinessDays', 'productionTimeFeeAmount', 'projectId', 'quoteId', 'ratingLastRequestedAt', 'ratingRequestCount', 'routingExpiresAt', 'routingStage', 'shippedAt', 'shippingFeeAmount', 'shippingMethod', 'status', 'subtotal', 'tax', 'total', 'updatedAt', 'uuid', 'vendorId'] as const
   $columns = OrderSchema.$columns
   @column()
   declare addressId: number | null
@@ -923,6 +944,10 @@ export class OrderSchema extends BaseModel {
   declare projectId: number | null
   @column()
   declare quoteId: number | null
+  @column.dateTime()
+  declare ratingLastRequestedAt: DateTime | null
+  @column()
+  declare ratingRequestCount: number
   @column.dateTime()
   declare routingExpiresAt: DateTime | null
   @column()
@@ -1845,6 +1870,53 @@ export class VendorPayoutSchema extends BaseModel {
   declare uuid: string
   @column()
   declare vendorId: number | null
+}
+
+export class VendorRatingSchema extends BaseModel {
+  static $columns = ['body', 'bodyStatus', 'bodyVisibility', 'createdAt', 'customerId', 'editedAt', 'id', 'legacyDetails', 'legacyReference', 'orderId', 'ratedAt', 'reviewerName', 'source', 'stars', 'status', 'updatedAt', 'uuid', 'vendorId', 'vendorRepliedAt', 'vendorReply', 'vendorReplyStatus'] as const
+  $columns = VendorRatingSchema.$columns
+  @column()
+  declare body: string | null
+  @column()
+  declare bodyStatus: 'approved' | 'pending_review' | 'rejected' | null
+  @column()
+  declare bodyVisibility: 'public' | 'staff_only'
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime | null
+  @column()
+  declare customerId: number | null
+  @column.dateTime()
+  declare editedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare legacyDetails: any | null
+  @column()
+  declare legacyReference: string | null
+  @column()
+  declare orderId: number | null
+  @column.dateTime()
+  declare ratedAt: DateTime
+  @column()
+  declare reviewerName: string | null
+  @column()
+  declare source: 'order' | 'legacy'
+  @column()
+  declare stars: number
+  @column()
+  declare status: 'visible' | 'hidden'
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare uuid: string
+  @column()
+  declare vendorId: number
+  @column.dateTime()
+  declare vendorRepliedAt: DateTime | null
+  @column()
+  declare vendorReply: string | null
+  @column()
+  declare vendorReplyStatus: 'approved' | 'pending_review' | 'rejected' | null
 }
 
 export class VendorServiceSchema extends BaseModel {

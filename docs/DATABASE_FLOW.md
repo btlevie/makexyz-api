@@ -610,6 +610,21 @@ Label URLs and label cost are vendor/MakeXYZ-facing only — customers see track
 
 ---
 
+# Ratings
+
+Once an order is `delivered`, its customer can rate its vendor (`vendor_ratings`): one rating per order, within 60 days of delivery, editable for 14 days. A rating is 1–5 stars plus optional text, and the text is moderated before it's shown.
+
+* **Instant-quote orders:** the stars count toward the vendor's score, but the text is staff-only (`body_visibility = 'staff_only'`). The customer never learned who made the part, and showing the text on the vendor's profile would reveal that.
+* **Manual orders:** the text is public, signed with the customer's first name and last initial.
+* **Vendor reply and report:** the vendor can post one moderated reply, and can report a rating. A moderator upholding the report hides the rating (`status = 'hidden'`).
+* **Aggregate:** `vendors.rating_count` and `rating_average` are recomputed in the same transaction as any rating insert, edit or hide, and directory search ranks on them.
+* **Requests:** `orders.rating_request_count` and `rating_last_requested_at` drive the rating-request emails, 3, 7 and 14 days after delivery. Guests get a signed link that takes stars only.
+* **Legacy ratings:** imported ratings have `source = 'legacy'`, no order or customer, a `legacy_reference` and the original `rated_at`.
+
+The vendor can also rate the customer privately (`customer_ratings`): once per delivered order, visible to staff and that vendor only. Low ratings from several vendors open a moderation case.
+
+---
+
 # History and Auditing
 
 ## Order Status Histories

@@ -1,4 +1,4 @@
-> Approved plan. **Steps 1–8 are implemented**: vendor profiles and search, manual projects, quote authoring and sending, the customer side, checkout with the manual payout, fulfilment with refunds, and the city-page SEO loop. Step 9 (ratings) remains; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2, apart from the instant-quote file-name check, which came later (see its notes below). Companion plan: [messaging_moderation.md](./messaging_moderation.md).
+> Approved plan. **All nine steps are implemented**: vendor profiles and search, manual projects, quote authoring and sending, the customer side, checkout with the manual payout, fulfilment with refunds, prohibited items, the city-page SEO loop, and ratings with the legacy import; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2, apart from the instant-quote file-name check, which came later (see its notes below). Companion plan: [messaging_moderation.md](./messaging_moderation.md).
 
 # Manual quotes: inquiry → vendor quote → order
 
@@ -696,3 +696,30 @@ Where the build differs from the plan text above:
 - **Supply counts active vendors** (not only listed ones) within 25 miles. **Revenue counts orders from `accepted` onward** shipped to the city (matched by the page's postal codes, or by city + state + country) in the last 730 days.
 - **First-party demand** is distinct sessions over 90 days: searches that resolved to the page, plus visits that landed on `${pathPrefix}${slug}` from outside the site. ZIP-suffixed paths fold into the city.
 - **Constants live in config.** The thresholds and the city-page path prefix (`/3dprinters/`, which must match the new frontend's URL scheme) are in `config/vendor_search.ts` (`cityPages`). The new env vars are `GSC_SERVICE_ACCOUNT_KEY_BASE64` (a secret, injected through ECS secrets) and `GSC_SITE_URL` (default `sc-domain:makexyz.com`).
+
+### Step 9 (done, 2026-12-07)
+
+Built as planned:
+- **Customer ratings** (`vendor_rating_service.ts`): `GET` / `POST` / `PATCH /v1/orders/:uuid/rating`, the guest's signed `POST /v1/ratings/orders/:uuid`, and the public `GET /v1/vendors/:slug/ratings`.
+- **The vendor side:** `GET /v1/vendor/ratings`, `POST /v1/vendor/ratings/:uuid/reply` and `…/report`, and the private `POST /v1/vendor/orders/:uuid/customer-rating`.
+- **Supporting pieces:** moderation of text and replies, the aggregates (search ranks on them, as built in Step 1), rating-request emails (daily `SendRatingRequests`), and integrity cases.
+- **Similar vendors:** `GET /v1/vendors/:slug/similar`.
+- **The legacy import**, from JSON export files (the user's choice; formats in `legacy_import_service.ts`): `node ace legacy:import-vendor-ratings <file> [--dry-run]` and `node ace legacy:import-service-locations <file> [--dry-run]`. Legacy makers are matched to vendors by account email.
+
+Where the build differs from the plan text above:
+- **Statuses are split.** The plan's single `status` (`visible` / `pending_moderation` / `hidden`) is two things here:
+  - `status` (`visible` / `hidden`) decides whether the rating counts and shows at all.
+  - `body_status` and `vendor_reply_status` (`approved` / `pending_review` / `rejected`) moderate the text separately.
+
+  So the stars count right away while the text waits for a person.
+- **A blocked text keeps nothing.** If moderation blocks the text, the stars aren't kept either. The customer gets the reason and can rate again without the text.
+- **Which part a case is about.** Rating cases record it in `details.part`: `body`, `reply` or `report`. Approving or blocking acts on that part; blocking a report hides the rating.
+- **Text visibility.** The vendor never sees an instant-quote order's text either, since it's staff-only. Reviewer names (first name and last initial) appear only on manual-order and legacy ratings.
+- **Guest links:** `${RATINGS_URL}?link=<signed path>`, valid for the 60-day rating window, stars only. Account customers get `${RATINGS_URL}?order=<uuid>`. `RATINGS_URL` is a new env var. A request is counted only once its mail has gone out, so a failure retries the next day.
+- **Integrity.** Three or more 5-star ratings on one vendor in 7 days from accounts younger than 14 days (guests count as new) open a `behavioral` case. Low customer ratings (2 stars or fewer) from 2 or more vendors within 180 days open one per customer. The card-fingerprint check isn't built, because no card fingerprints are stored.
+- **The legacy import:**
+  - Imported text and replies are moderated. Anything not simply allowed is imported hidden (`rejected`), without opening cases.
+  - Reruns are idempotent through `legacy_reference = rating:<legacyId>`.
+  - The legacy customer and order references go into `legacy_details`.
+  - City pages are created non-indexable without a place ID; a ZIP-suffixed slug becomes a postal code of its city's page.
+  - Vendor locations aren't imported. Vendors are located from their own addresses, and `node ace geo:geocode-vendors [--all]` (re)geocodes them, for example after migrating vendors or setting the Google key.

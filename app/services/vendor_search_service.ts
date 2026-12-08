@@ -16,6 +16,9 @@
  * ever leave this service - only the vendor's city and a rounded distance.
  */
 import db from '@adonisjs/lucid/services/db'
+import Conversation from '#models/conversation'
+import VendorService from '#models/vendor_service'
+import VendorTechnologyCapability from '#models/vendor_technology_capability'
 import vendorSearchConfig from '#config/vendor_search'
 import Material from '#models/material'
 import Vendor from '#models/vendor'
@@ -38,7 +41,6 @@ import {
   score,
   type ResponseTimeGroup,
 } from '#services/vendor_ranking'
-import type VendorTechnologyCapability from '#models/vendor_technology_capability'
 
 export const SEARCH_SERVICES = ['printing', 'design', 'scanning', 'cnc'] as const
 export type SearchService = (typeof SEARCH_SERVICES)[number]
@@ -138,7 +140,7 @@ async function candidates(input: SearchInput): Promise<Vendor[]> {
 /** Distance and score for every candidate, dropping scores below the floor. */
 async function rank(
   vendors: Vendor[],
-  location: ResolvedLocation,
+  location: Pick<ResolvedLocation, 'center'>,
   maxDistanceMiles: number | null
 ): Promise<Scored[]> {
   const coordinates = await coordinatesFor(vendors.map((vendor) => vendor.placeId))
@@ -237,4 +239,61 @@ export async function searchVendors(
     })
 
   return { cards, total: ranked.length, page, perPage, location }
+}
+
+/** How many similar vendors a profile suggests. */
+export const SIMILAR_VENDOR_COUNT = 4
+
+/**
+ * Up to 4 listed vendors offering the same service as `vendor` (printing
+ * when it has an approved capability, else its first listed service),
+ * ranked by the normal formula around **its** city. Excludes the vendor
+ * itself and, for a signed-in customer, vendors they already have an
+ * inquiry with. Shown after an inquiry is sent (legacy recs_from_intent);
+ * nothing is logged as a search.
+ */
+export async function similarVendors(
+  vendor: Vendor,
+  customerId: number | null
+): Promise<DirectoryCard[]> {
+  const capability = await VendorTechnologyCapability.query()
+    .where('vendorId', vendor.id)
+    .where('status', 'approved')
+    .first()
+  const listedService = capability
+    ? null
+    : await VendorService.query()
+        .where('vendorId', vendor.id)
+        .where('active', true)
+        .whereNull('adminDisabledAt')
+        .orderBy('service', 'asc')
+        .first()
+  const service: SearchService | null = capability ? 'printing' : (listedService?.service ?? null)
+  if (!service) return []
+
+  const excluded = new Set<number>([vendor.id])
+  if (customerId) {
+    const inquiries = await Conversation.query()
+      .where('kind', 'inquiry')
+      .where('customerId', customerId)
+      .whereNotNull('vendorId')
+      .select('vendor_id')
+    for (const inquiry of inquiries) excluded.add(inquiry.vendorId!)
+  }
+
+  const coordinates = await coordinatesFor([vendor.placeId])
+  const center = vendor.placeId ? (coordinates.get(vendor.placeId) ?? null) : null
+  const matching = await candidates({ service })
+  const pool = matching.filter((candidate) => !excluded.has(candidate.id))
+  const scored = await rank(pool, { center }, null)
+  const ranked = scored.slice(0, SIMILAR_VENDOR_COUNT)
+  const directory = await loadDirectoryData(ranked.map((entry) => entry.vendor.id))
+  return ranked.map((entry) => ({
+    ...directory.get(entry.vendor.id)!,
+    vendor: entry.vendor,
+    distanceKm: entry.distanceKm === null ? null : Math.round(entry.distanceKm),
+    distanceMiles: entry.distanceKm === null ? null : Math.round(entry.distanceKm / KM_PER_MILE),
+    responseTime: responseTimeGroup(entry.vendor.responseTimeHours),
+    featuredNewcomer: false,
+  }))
 }
