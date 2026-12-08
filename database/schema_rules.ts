@@ -383,5 +383,12 @@ export default {
         },
       },
     },
+    ['location_candidates']: {
+      columns: {
+        ['status']: {
+          tsType: "'new' | 'notified' | 'dismissed' | 'actioned'",
+        },
+      },
+    },
   },
 } satisfies SchemaRules

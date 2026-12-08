@@ -11,6 +11,7 @@
  * searched point, ranked by the formula" (vendor_search_service.ts).
  */
 import string from '@adonisjs/core/helpers/string'
+import { DateTime } from 'luxon'
 import logger from '@adonisjs/core/services/logger'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import vendorSearchConfig from '#config/vendor_search'
@@ -131,6 +132,60 @@ async function uniqueSlug(
     if (!taken) return candidate
     candidate = `${base}-${suffix}`
   }
+}
+
+export class CityPageExistsError extends Error {
+  constructor(readonly location: ServiceLocation) {
+    super(`A city page already exists for this place: ${location.slug}`)
+    this.name = 'CityPageExistsError'
+  }
+}
+
+/**
+ * Creates a non-indexable city page (the scoring job decides indexability)
+ * for a city, keyed by its Google place ID when known. Refuses a place or
+ * city that already has a page, and a taken slug.
+ */
+export async function createCityPage(
+  input: {
+    city: string
+    state: string | null
+    country: string
+    placeId: string | null
+    slug?: string | null
+  },
+  trx?: TransactionClientContract
+): Promise<ServiceLocation> {
+  const existing =
+    (await findByPlaceId(input.placeId, trx)) ??
+    (await findByCity(input.city, input.state, input.country, trx))
+  if (existing) throw new CityPageExistsError(existing)
+  const country = input.country.toUpperCase()
+  let slug = input.slug?.trim().toLowerCase() || null
+  if (slug) {
+    const taken = await ServiceLocation.query(trx ? { client: trx } : {})
+      .where('slug', slug)
+      .first()
+    if (taken) throw new CityPageExistsError(taken)
+  } else {
+    slug = await uniqueSlug(input.city, input.state, country, trx)
+  }
+  return ServiceLocation.create(
+    {
+      slug,
+      city: input.city,
+      state: input.state,
+      country,
+      placeId: input.placeId,
+      placeIdRefreshedAt: input.placeId ? DateTime.now() : null,
+      isIndexable: false,
+      nearbyVendorCount: 0,
+      searchDemand: 0,
+      recentOrders: 0,
+      firstPartySessions: 0,
+    },
+    trx ? { client: trx } : {}
+  )
 }
 
 /** Records that a postal code lies in a city page's city. A code already mapped elsewhere is left alone. */

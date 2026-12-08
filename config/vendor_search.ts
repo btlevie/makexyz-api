@@ -52,6 +52,37 @@ const vendorSearchConfig = {
     /** A search's canonical city page is the nearest indexable one within this distance. */
     canonicalMaxMiles: 50,
   },
+  /**
+   * The city-page SEO loop (docs/plans/manual_quotes.md, 2g) - the legacy
+   * score_city_pages / location_candidates_digest values.
+   */
+  cityPages: {
+    /** City page URLs on the frontend: `${pathPrefix}${slug}` (legacy: /3dprinters/). */
+    pathPrefix: '/3dprinters/',
+    candidates: {
+      windowDays: 90,
+      /** Distinct sessions searching a place before it's a candidate. */
+      minSessions: 5,
+      /** A candidate admins were told about is mentioned again after this long. */
+      remindAfterDays: 30,
+      sampleQueries: 5,
+      postalCodes: 20,
+    },
+    scoring: {
+      supplyMinVendors: 3,
+      supplyRadiusMiles: 25,
+      gscMinClicks: 1,
+      gscMinImpressions: 50,
+      gscWindowDays: 90,
+      /** Search Console data lags; the window ends this many days back. */
+      gscLagDays: 2,
+      firstPartyMinSessions: 3,
+      firstPartyWindowDays: 90,
+      revenueWindowDays: 730,
+      servedAreaRadiusMiles: 50,
+      servedAreaMax: 15,
+    },
+  },
 }
 
 export default vendorSearchConfig

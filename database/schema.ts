@@ -345,6 +345,49 @@ export class LandingPageVisitSchema extends BaseModel {
   declare sessionKey: string | null
 }
 
+export class LocationCandidateSchema extends BaseModel {
+  static $columns = ['actionedLocationId', 'canonicalLocationId', 'city', 'country', 'createdAt', 'firstDetectedAt', 'id', 'lastSeenAt', 'localityPlaceId', 'notifiedAt', 'placeKey', 'postalCodes', 'sampleQueries', 'searchCount', 'sessionCount', 'state', 'status', 'updatedAt', 'uuid'] as const
+  $columns = LocationCandidateSchema.$columns
+  @column()
+  declare actionedLocationId: number | null
+  @column()
+  declare canonicalLocationId: number | null
+  @column()
+  declare city: string
+  @column()
+  declare country: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime | null
+  @column.dateTime()
+  declare firstDetectedAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column.dateTime()
+  declare lastSeenAt: DateTime
+  @column()
+  declare localityPlaceId: string | null
+  @column.dateTime()
+  declare notifiedAt: DateTime | null
+  @column()
+  declare placeKey: string
+  @column()
+  declare postalCodes: any | null
+  @column()
+  declare sampleQueries: any | null
+  @column()
+  declare searchCount: number
+  @column()
+  declare sessionCount: number
+  @column()
+  declare state: string | null
+  @column()
+  declare status: 'new' | 'notified' | 'dismissed' | 'actioned'
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare uuid: string
+}
+
 export class MaterialColorSchema extends BaseModel {
   static $columns = ['createdAt', 'hex', 'id', 'isDefault', 'materialId', 'name', 'updatedAt', 'uuid'] as const
   $columns = MaterialColorSchema.$columns
@@ -1441,7 +1484,7 @@ export class ServiceLocationPostalCodeSchema extends BaseModel {
 }
 
 export class ServiceLocationSchema extends BaseModel {
-  static $columns = ['city', 'country', 'createdAt', 'id', 'isIndexable', 'nearbyVendorCount', 'placeId', 'placeIdRefreshedAt', 'recentOrders', 'scoredAt', 'searchDemand', 'servedAreaNames', 'slug', 'state', 'updatedAt'] as const
+  static $columns = ['city', 'country', 'createdAt', 'firstPartySessions', 'gscCheckedAt', 'gscClicks', 'gscImpressions', 'id', 'isIndexable', 'nearbyVendorCount', 'placeId', 'placeIdRefreshedAt', 'recentOrders', 'scoredAt', 'searchDemand', 'servedAreaNames', 'slug', 'state', 'updatedAt'] as const
   $columns = ServiceLocationSchema.$columns
   @column()
   declare city: string
@@ -1449,6 +1492,14 @@ export class ServiceLocationSchema extends BaseModel {
   declare country: string
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime | null
+  @column()
+  declare firstPartySessions: number
+  @column.dateTime()
+  declare gscCheckedAt: DateTime | null
+  @column()
+  declare gscClicks: number | null
+  @column()
+  declare gscImpressions: number | null
   @column({ isPrimary: true })
   declare id: number
   @column()

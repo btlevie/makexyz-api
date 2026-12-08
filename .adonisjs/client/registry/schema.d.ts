@@ -1603,6 +1603,42 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_vendor_profiles_controller').default['showImage']>>>
     }
   }
+  'admin.admin_location_candidates.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/admin/location-candidates'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_location_candidates_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_location_candidates_controller').default['index']>>>
+    }
+  }
+  'admin.admin_location_candidates.action': {
+    methods: ["POST"]
+    pattern: '/v1/admin/location-candidates/:uuid/action'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/location_candidate').actionLocationCandidateValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/location_candidate').actionLocationCandidateValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_location_candidates_controller').default['action']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_location_candidates_controller').default['action']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_location_candidates.dismiss': {
+    methods: ["POST"]
+    pattern: '/v1/admin/location-candidates/:uuid/dismiss'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_location_candidates_controller').default['dismiss']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_location_candidates_controller').default['dismiss']>>>
+    }
+  }
   'admin.admin_vendor_profiles.reject_image': {
     methods: ["POST"]
     pattern: '/v1/admin/vendor-images/:uuid/reject'

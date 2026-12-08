@@ -229,6 +229,11 @@ export interface ApiDefinition {
       showImage: typeof routes['admin.admin_vendor_profiles.show_image']
       rejectImage: typeof routes['admin.admin_vendor_profiles.reject_image']
     }
+    adminLocationCandidates: {
+      index: typeof routes['admin.admin_location_candidates.index']
+      action: typeof routes['admin.admin_location_candidates.action']
+      dismiss: typeof routes['admin.admin_location_candidates.dismiss']
+    }
     adminConversations: {
       index: typeof routes['admin.admin_conversations.index']
       show: typeof routes['admin.admin_conversations.show']

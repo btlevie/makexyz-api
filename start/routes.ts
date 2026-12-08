@@ -449,6 +449,17 @@ router
           'setService',
         ])
         router.get('vendor-images/:uuid', [controllers.AdminVendorProfiles, 'showImage'])
+        // City pages from search demand: candidates (places searched with no
+        // page), turned into a page or dismissed - city_page_candidate_service.ts.
+        router.get('location-candidates', [controllers.AdminLocationCandidates, 'index'])
+        router.post('location-candidates/:uuid/action', [
+          controllers.AdminLocationCandidates,
+          'action',
+        ])
+        router.post('location-candidates/:uuid/dismiss', [
+          controllers.AdminLocationCandidates,
+          'dismiss',
+        ])
         router.post('vendor-images/:uuid/reject', [controllers.AdminVendorProfiles, 'rejectImage'])
 
         // Messaging oversight: read-only conversations (every message, with

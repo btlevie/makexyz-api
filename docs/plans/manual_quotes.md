@@ -1,4 +1,4 @@
-> Approved plan. **Steps 1–6 (vendor profiles and search, manual projects, quote authoring and sending, the customer side, checkout with the manual payout, and fulfilment with refunds) are implemented**; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2, apart from the instant-quote file-name check, which came later (see its notes below). Companion plan: [messaging_moderation.md](./messaging_moderation.md).
+> Approved plan. **Steps 1–8 are implemented**: vendor profiles and search, manual projects, quote authoring and sending, the customer side, checkout with the manual payout, fulfilment with refunds, and the city-page SEO loop. Step 9 (ratings) remains; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2, apart from the instant-quote file-name check, which came later (see its notes below). Companion plan: [messaging_moderation.md](./messaging_moderation.md).
 
 # Manual quotes: inquiry → vendor quote → order
 
@@ -673,3 +673,26 @@ The rules themselves landed with messaging Step 2 (`1786e09`, 2026-10-07) and ad
 - **The hold.** `persistQuote` creates any quote containing a flagged file as `needs_review` / `prohibited_item_suspected`, taking precedence over the unfulfillable reason. Revisions carry the status forward, and a split keeps a group holding the file held. Instant-quote accept and checkout already refuse `needs_review`.
 - **The moderator's decision.** Approving the case clears the flag and releases each held quote in place (back to `draft`, or `needs_review` / unfulfillable if that still applies). Blocking keeps the file flagged and its quotes held.
 - **Manual projects aren't checked here:** their files were copied from message attachments whose names were already moderated when sent.
+
+### Step 8 (done, 2026-12-07)
+
+Search and landing-visit logging landed in Step 1. This step adds the rest of the loop:
+- **Candidates** (`city_page_candidate_service.ts`, `location_candidates`).
+- **The weekly digest** (`LocationCandidatesDigest`, Monday 09:00).
+- **Admin candidate endpoints** (`GET /v1/admin/location-candidates?status=`, `POST …/:uuid/action` with an optional `{ slug }`, and `POST …/:uuid/dismiss`).
+- **City-page scoring** (`city_page_scoring_service.ts`, weekly `ScoreCityPages` on Monday at 05:15) with supply, demand (Search Console plus first-party) and revenue, plus served-area names.
+- **The Search Console client** (`search_console_service.ts`).
+- **The manual fallback:** `node ace seo:score-city-pages [--gsc pages.csv] [--dry-run]`.
+
+Where the build differs from the plan text above:
+- **No new dependency for Search Console.** The plan offered `google-auth-library` or signing the token with `node:crypto`; this uses `node:crypto`, an RS256 JWT exchanged at Google's token endpoint. A unit test signs with a throwaway key and verifies the assertion.
+- **Candidates are keyed by place, not by city page.** One row per searched place: `place_key` is its city's Google place ID, else city|state|country. The page the searches snapped to is kept as `canonical_location_id` (not unique). Keying by city page, as the plan's unique `canonical_location_id` implied, would merge two towns near the same city into one candidate, while the digest is meant to name each place. The digest groups candidates by that nearby page.
+- **Extra candidate columns:** `uuid` (the admin endpoints use it), `city` / `state` / `country` / `locality_place_id` (for creating the page), `session_count` and `postal_codes`.
+- **Extra service_locations columns:**
+  - `gsc_clicks`, `gsc_impressions` and `gsc_checked_at` are the last Search Console numbers. A failed or unconfigured Search Console keeps them as they were, which is how "keep the previous demand" works.
+  - `first_party_sessions` records the first-party count.
+  - `search_demand` is 1 when the page passed the demand test, else 0.
+  - The Step 1 column `vendors_25mi` is `nearby_vendor_count`.
+- **Supply counts active vendors** (not only listed ones) within 25 miles. **Revenue counts orders from `accepted` onward** shipped to the city (matched by the page's postal codes, or by city + state + country) in the last 730 days.
+- **First-party demand** is distinct sessions over 90 days: searches that resolved to the page, plus visits that landed on `${pathPrefix}${slug}` from outside the site. ZIP-suffixed paths fold into the city.
+- **Constants live in config.** The thresholds and the city-page path prefix (`/3dprinters/`, which must match the new frontend's URL scheme) are in `config/vendor_search.ts` (`cityPages`). The new env vars are `GSC_SERVICE_ACCOUNT_KEY_BASE64` (a secret, injected through ECS secrets) and `GSC_SITE_URL` (default `sc-domain:makexyz.com`).

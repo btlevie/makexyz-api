@@ -137,6 +137,9 @@ export type ScannedRoutes = {
     'admin.admin_vendor_profiles.unpublish': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.set_service': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'service': ParamValue} }
     'admin.admin_vendor_profiles.show_image': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_location_candidates.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_location_candidates.action': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_location_candidates.dismiss': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.reject_image': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_conversations.index': { paramsTuple?: []; params?: {} }
     'admin.admin_conversations.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -213,6 +216,7 @@ export type ScannedRoutes = {
     'admin.admin_vendors.tax_document': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.show_image': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_location_candidates.index': { paramsTuple?: []; params?: {} }
     'admin.admin_conversations.index': { paramsTuple?: []; params?: {} }
     'admin.admin_conversations.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_moderation_cases.index': { paramsTuple?: []; params?: {} }
@@ -272,6 +276,7 @@ export type ScannedRoutes = {
     'admin.admin_vendors.tax_document': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.show_image': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_location_candidates.index': { paramsTuple?: []; params?: {} }
     'admin.admin_conversations.index': { paramsTuple?: []; params?: {} }
     'admin.admin_conversations.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_moderation_cases.index': { paramsTuple?: []; params?: {} }
@@ -345,6 +350,8 @@ export type ScannedRoutes = {
     'admin.admin_vendors.suspend': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.reinstate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.unpublish': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_location_candidates.action': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_location_candidates.dismiss': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.reject_image': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_moderation_cases.approve': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_moderation_cases.block': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }

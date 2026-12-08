@@ -23,7 +23,19 @@ export default class extends BaseSchema {
       table.boolean('is_indexable').notNullable().defaultTo(false)
       // Active vendors within 25 miles (the supply test).
       table.integer('nearby_vendor_count').notNullable().defaultTo(0)
+      // 1 when the page passed the demand test at the last scoring, else 0
+      // (city_page_scoring_service.ts).
       table.integer('search_demand').notNullable().defaultTo(0)
+      // Search Console for the trailing window, as of gsc_checked_at. Null =
+      // never fetched. Kept as-is when Search Console is unconfigured or the
+      // call fails, so an outage never reads as "no demand".
+      table.integer('gsc_clicks').nullable()
+      table.integer('gsc_impressions').nullable()
+      table.timestamp('gsc_checked_at').nullable()
+      // Distinct first-party sessions (searches resolving here, outside
+      // arrivals on the page) over the demand window.
+      table.integer('first_party_sessions').notNullable().defaultTo(0)
+      // Paid orders shipped to this city in the revenue window.
       table.integer('recent_orders').notNullable().defaultTo(0)
       // Up to 15 nearby non-indexable towns, shown as "Serving: ...".
       table.json('served_area_names').nullable()

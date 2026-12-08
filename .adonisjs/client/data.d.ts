@@ -13,6 +13,7 @@ import type ConversationTransformer from '#transformers/conversation_transformer
 import type CustomerTransformer from '#transformers/customer_transformer'
 import type InstantQuoteFileTransformer from '#transformers/instant_quote_file_transformer'
 import type InvitationTransformer from '#transformers/invitation_transformer'
+import type LocationCandidateTransformer from '#transformers/location_candidate_transformer'
 import type ManualProjectTransformer from '#transformers/manual_project_transformer'
 import type ManualQuoteTransformer from '#transformers/manual_quote_transformer'
 import type MaterialCatalogTransformer from '#transformers/material_catalog_transformer'
@@ -75,6 +76,10 @@ export namespace Data {
   export type Invitation = InferData<InvitationTransformer>
   export namespace Invitation {
     export type Variants = InferVariants<InvitationTransformer>
+  }
+  export type LocationCandidate = InferData<LocationCandidateTransformer>
+  export namespace LocationCandidate {
+    export type Variants = InferVariants<LocationCandidateTransformer>
   }
   export type ManualProject = InferData<ManualProjectTransformer>
   export namespace ManualProject {

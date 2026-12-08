@@ -38,6 +38,8 @@ import RecomputeVendorResponseStats from '#jobs/recompute_vendor_response_stats'
 import ExpireManualQuotes from '#jobs/expire_manual_quotes'
 import CaptureManualOrders from '#jobs/capture_manual_orders'
 import FlagUnconfirmedDeliveries from '#jobs/flag_unconfirmed_deliveries'
+import ScoreCityPages from '#jobs/score_city_pages'
+import LocationCandidatesDigest from '#jobs/location_candidates_digest'
 
 /**
  * Abandoned instant-quote cleanup, in two stages so it stays reversible for a
@@ -158,3 +160,11 @@ CaptureManualOrders.schedule({}).id('capture-manual-orders').cron('25 * * * *').
  * Deduplicated per order, so overlap is harmless.
  */
 FlagUnconfirmedDeliveries.schedule({}).id('flag-unconfirmed-deliveries').cron('45 6 * * *').run()
+
+/**
+ * Weekly, Monday: the city-page SEO loop (docs/plans/manual_quotes.md, 2g).
+ * Score pages first (indexable or noindex, served areas), then email admins
+ * the places people searched that still have no page. Both are idempotent.
+ */
+ScoreCityPages.schedule({}).id('score-city-pages').cron('15 5 * * 1').run()
+LocationCandidatesDigest.schedule({}).id('location-candidates-digest').cron('0 9 * * 1').run()

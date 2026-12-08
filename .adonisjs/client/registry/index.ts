@@ -804,6 +804,24 @@ const routes = {
     tokens: [{"old":"/v1/admin/vendor-images/:uuid","type":0,"val":"v1","end":""},{"old":"/v1/admin/vendor-images/:uuid","type":0,"val":"admin","end":""},{"old":"/v1/admin/vendor-images/:uuid","type":0,"val":"vendor-images","end":""},{"old":"/v1/admin/vendor-images/:uuid","type":1,"val":"uuid","end":""}],
     types: placeholder as Registry['admin.admin_vendor_profiles.show_image']['types'],
   },
+  'admin.admin_location_candidates.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/admin/location-candidates',
+    tokens: [{"old":"/v1/admin/location-candidates","type":0,"val":"v1","end":""},{"old":"/v1/admin/location-candidates","type":0,"val":"admin","end":""},{"old":"/v1/admin/location-candidates","type":0,"val":"location-candidates","end":""}],
+    types: placeholder as Registry['admin.admin_location_candidates.index']['types'],
+  },
+  'admin.admin_location_candidates.action': {
+    methods: ["POST"],
+    pattern: '/v1/admin/location-candidates/:uuid/action',
+    tokens: [{"old":"/v1/admin/location-candidates/:uuid/action","type":0,"val":"v1","end":""},{"old":"/v1/admin/location-candidates/:uuid/action","type":0,"val":"admin","end":""},{"old":"/v1/admin/location-candidates/:uuid/action","type":0,"val":"location-candidates","end":""},{"old":"/v1/admin/location-candidates/:uuid/action","type":1,"val":"uuid","end":""},{"old":"/v1/admin/location-candidates/:uuid/action","type":0,"val":"action","end":""}],
+    types: placeholder as Registry['admin.admin_location_candidates.action']['types'],
+  },
+  'admin.admin_location_candidates.dismiss': {
+    methods: ["POST"],
+    pattern: '/v1/admin/location-candidates/:uuid/dismiss',
+    tokens: [{"old":"/v1/admin/location-candidates/:uuid/dismiss","type":0,"val":"v1","end":""},{"old":"/v1/admin/location-candidates/:uuid/dismiss","type":0,"val":"admin","end":""},{"old":"/v1/admin/location-candidates/:uuid/dismiss","type":0,"val":"location-candidates","end":""},{"old":"/v1/admin/location-candidates/:uuid/dismiss","type":1,"val":"uuid","end":""},{"old":"/v1/admin/location-candidates/:uuid/dismiss","type":0,"val":"dismiss","end":""}],
+    types: placeholder as Registry['admin.admin_location_candidates.dismiss']['types'],
+  },
   'admin.admin_vendor_profiles.reject_image': {
     methods: ["POST"],
     pattern: '/v1/admin/vendor-images/:uuid/reject',

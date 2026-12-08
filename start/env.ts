@@ -312,4 +312,22 @@ export default await Env.create(new URL('../', import.meta.url), {
   GOOGLE_GEOCODING_API_KEY: Env.schema.string.optional(),
   IMAGE_MODERATION: Env.schema.enum.optional(['rekognition', 'disabled'] as const),
   PUBLIC_ASSET_BASE_URL: Env.schema.string.optional(),
+
+  /*
+  |----------------------------------------------------------
+  | Google Search Console (city-page scoring, manual_quotes.md 2g)
+  |----------------------------------------------------------
+  | GSC_SERVICE_ACCOUNT_KEY_BASE64 is a secret - inject it through ECS
+  | secrets, not plain env. It's the base64 of a Google service account's
+  | JSON key; add that service account to the Search Console property as a
+  | "Restricted" user. Unset, scoring keeps each page's previous Search
+  | Console numbers (or uses a CSV export: node ace seo:score-city-pages
+  | --gsc pages.csv).
+  |
+  | GSC_SITE_URL is the property: 'sc-domain:makexyz.com' (the default) for a
+  | domain property, or 'https://www.makexyz.com/' for a URL-prefix one -
+  | the wrong form returns 403.
+  */
+  GSC_SERVICE_ACCOUNT_KEY_BASE64: Env.schema.string.optional(),
+  GSC_SITE_URL: Env.schema.string.optional(),
 })
