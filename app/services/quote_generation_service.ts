@@ -51,7 +51,7 @@ export class UnpriceableLineError extends Error {
 }
 
 /** Plain string column, not a DB enum - a future second trigger is just a new value here. */
-export type QuoteReviewReason = 'unfulfillable_technology_mix'
+export type QuoteReviewReason = 'unfulfillable_technology_mix' | 'prohibited_item_suspected'
 
 /**
  * The distinct set of technologies a quote's items need a vendor to
@@ -223,6 +223,16 @@ export async function persistQuote(
     ),
   ]
   const fulfillable = await hasAnyCapableVendor(requiredTechnologies)
+  // A file whose name names a prohibited item holds the quote for a moderator
+  // (file_name_moderation_service.ts) - ahead of any other review reason.
+  const prohibitedSuspected = pricedLines.some(
+    (line) => line.projectFile.moderationFlag === 'prohibited_item_suspected'
+  )
+  const reviewReason: QuoteReviewReason | null = prohibitedSuspected
+    ? 'prohibited_item_suspected'
+    : fulfillable
+      ? null
+      : 'unfulfillable_technology_mix'
 
   const run = async (trx: TransactionClientContract) => {
     // Row lock, not a model refresh - this is what serializes concurrent
@@ -247,8 +257,8 @@ export async function persistQuote(
         // customer configures the quote (see configureQuote below).
         tax: '0.00',
         total: subtotal.toFixed(2),
-        status: fulfillable ? 'draft' : 'needs_review',
-        reviewReason: fulfillable ? null : ('unfulfillable_technology_mix' satisfies QuoteReviewReason),
+        status: reviewReason ? 'needs_review' : 'draft',
+        reviewReason,
         generatedBy: 'system',
         productionTimeBusinessDays: standardBusinessDays,
         // Explicit null, not omitted - an omitted FK leaves the in-memory

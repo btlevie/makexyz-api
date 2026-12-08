@@ -36,6 +36,8 @@ import { approveProfileText, rejectProfileText } from '#services/vendor_profile_
 import { approveImage, rejectImage } from '#services/vendor_image_service'
 import Quote from '#models/quote'
 import { completeHeldSend, returnHeldQuoteToDraft } from '#services/manual_quote_service'
+import ProjectFile from '#models/project_file'
+import { clearFileNameFlag, confirmFileNameFlag } from '#services/file_name_moderation_service'
 
 export const MODERATOR_BLOCK_REASON =
   "This message wasn't delivered because it doesn't follow MakeXYZ's messaging rules."
@@ -147,6 +149,15 @@ async function decideSubject(
     if (decision === 'approve') await completeHeldSend(quote, moderator.id)
     else await returnHeldQuoteToDraft(quote)
     return { type: 'quote', uuid: quote.uuid }
+  }
+  if (moderationCase.subjectType === 'project_file') {
+    // An instant-quote file whose name suggested a prohibited item: approving
+    // releases its held quotes, blocking keeps them held for good.
+    const file = await ProjectFile.find(moderationCase.subjectId)
+    if (!file) return null
+    if (decision === 'approve') await clearFileNameFlag(file)
+    else await confirmFileNameFlag(file)
+    return { type: 'project_file', uuid: file.uuid }
   }
   return null
 }

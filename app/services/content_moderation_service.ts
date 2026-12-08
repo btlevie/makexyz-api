@@ -59,7 +59,7 @@ export function statusForDecision(decision: ModerationOutcome['decision']): Cont
   return 'pending_review'
 }
 
-async function recordSubjectEvaluation(
+export async function recordSubjectEvaluation(
   subject: ContentSubject,
   outcome: ModerationOutcome,
   trx: TransactionClientContract

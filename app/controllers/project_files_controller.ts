@@ -28,6 +28,7 @@ import {
 } from '#services/project_grant_service'
 import { autoQuoteProjectIfReady } from '#services/auto_quote_service'
 import { findTechnologyLock } from '#services/technology_lock_service'
+import { checkInstantQuoteFileName } from '#services/file_name_moderation_service'
 import {
   PayoutRateMissingError,
   recalculatePendingPayoutsForProjectFile,
@@ -121,6 +122,8 @@ export default class ProjectFilesController {
       })
 
       await enqueueSlicingJob(projectFile, technology, material.name)
+      // Never blocks the upload; a suspected prohibited item holds its quote.
+      await checkInstantQuoteFileName(projectFile, project)
     }
 
     // Only anonymous callers need a grant; an authenticated owner is already

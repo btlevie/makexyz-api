@@ -1,4 +1,4 @@
-> Approved plan. **Steps 1–6 (vendor profiles and search, manual projects, quote authoring and sending, the customer side, checkout with the manual payout, and fulfilment with refunds) are implemented**; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2. Companion plan: [messaging_moderation.md](./messaging_moderation.md).
+> Approved plan. **Steps 1–6 (vendor profiles and search, manual projects, quote authoring and sending, the customer side, checkout with the manual payout, and fulfilment with refunds) are implemented**; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2, apart from the instant-quote file-name check, which came later (see its notes below). Companion plan: [messaging_moderation.md](./messaging_moderation.md).
 
 # Manual quotes: inquiry → vendor quote → order
 
@@ -663,3 +663,13 @@ Where the build differs from the plan text above:
 - **How much can be refunded:** the payment, less the larger of what the app issued (`refund_issued` audit events) and what the webhooks recorded, so an issued refund still counts before its webhook arrives. The idempotency key is `refund-<payment>-<n>-<cents>`.
 - **The admin refund works for any order**, instant or manual. A full refund marks the order refunded once the webhook lands, and a partial one holds the payout for review, both through the existing logic.
 - **Fakes for tests:** the fake payment gateway records refunds (`refunds`) and the fake label gateway records trackers (`trackers`, `failNextTracker`).
+
+### Step 7: instant-quote file names (done, 2026-12-07)
+
+The rules themselves landed with messaging Step 2 (`1786e09`, 2026-10-07) and admin-managed terms with `f20edfa` (2026-10-17). They cover message bodies and attachment names, and since this plan's Steps 1 and 3 also vendor profiles, image text and quote text. This adds the last surface the plan lists, instant-quote upload file names (`file_name_moderation_service.ts`, called from `ProjectFilesController.storeInstantQuoteFiles`):
+- **What's checked.** The file name is read as words (`auto_sear-v2.stl` becomes "auto sear v2") and run through the moderation pipeline.
+- **What flags it.** Only an **enforced, unambiguous** prohibited hit (a `prohibited.*` rule that decided `block`) flags the file: `project_files.moderation_flag = 'prohibited_item_suspected'` and a `prohibited_item` case with subject `project_file`. The upload itself always stands.
+- **Ambiguous terms only leave an evaluation.** This differs from the plan's escalate-to-review for messages. Words like "frame", "slide", "trigger", "upper" and "magazine" are everyday part names, and a file name has no surrounding text to judge them by, so flagging them would hold up ordinary instant quotes. A rule an admin set to shadow never flags.
+- **The hold.** `persistQuote` creates any quote containing a flagged file as `needs_review` / `prohibited_item_suspected`, taking precedence over the unfulfillable reason. Revisions carry the status forward, and a split keeps a group holding the file held. Instant-quote accept and checkout already refuse `needs_review`.
+- **The moderator's decision.** Approving the case clears the flag and releases each held quote in place (back to `draft`, or `needs_review` / unfulfillable if that still applies). Blocking keeps the file flagged and its quotes held.
+- **Manual projects aren't checked here:** their files were copied from message attachments whose names were already moderated when sent.

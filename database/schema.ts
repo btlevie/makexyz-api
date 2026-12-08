@@ -1057,7 +1057,7 @@ export class ProjectFileSliceVariantSchema extends BaseModel {
 }
 
 export class ProjectFileSchema extends BaseModel {
-  static $columns = ['colorId', 'createdAt', 'fileSize', 'fileStorageKey', 'gcodeStorageKey', 'id', 'infill', 'layerHeight', 'materialId', 'messageAttachmentId', 'mimeType', 'modelMaterialGrams', 'originalName', 'printTimeEstimatedSeconds', 'projectId', 'slicingProgressPercent', 'slicingProgressStage', 'status', 'supportMaterialGrams', 'surfaceAreaMm2', 'technology', 'updatedAt', 'uuid', 'volume', 'x', 'y', 'z'] as const
+  static $columns = ['colorId', 'createdAt', 'fileSize', 'fileStorageKey', 'gcodeStorageKey', 'id', 'infill', 'layerHeight', 'materialId', 'messageAttachmentId', 'mimeType', 'modelMaterialGrams', 'moderationFlag', 'originalName', 'printTimeEstimatedSeconds', 'projectId', 'slicingProgressPercent', 'slicingProgressStage', 'status', 'supportMaterialGrams', 'surfaceAreaMm2', 'technology', 'updatedAt', 'uuid', 'volume', 'x', 'y', 'z'] as const
   $columns = ProjectFileSchema.$columns
   @column()
   declare colorId: number | null
@@ -1083,6 +1083,8 @@ export class ProjectFileSchema extends BaseModel {
   declare mimeType: string
   @column()
   declare modelMaterialGrams: number | null
+  @column()
+  declare moderationFlag: 'prohibited_item_suspected' | null
   @column()
   declare originalName: string
   @column()

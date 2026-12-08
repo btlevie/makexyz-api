@@ -199,6 +199,19 @@ export async function splitQuote(
       const resolution = groupResolutions[i]
       resultQuote.useTransaction(trx)
 
+      // A file flagged as a suspected prohibited item keeps its group held,
+      // whatever else the split resolved (file_name_moderation_service.ts).
+      if (
+        groupItems[i].some(
+          (item) => item.projectFile?.moderationFlag === 'prohibited_item_suspected'
+        )
+      ) {
+        resultQuote.status = 'needs_review'
+        resultQuote.reviewReason = 'prohibited_item_suspected'
+        await resultQuote.save()
+        continue
+      }
+
       if (!resolution.fulfillable) {
         resultQuote.status = 'needs_review'
         resultQuote.reviewReason = UNFULFILLABLE_REASON

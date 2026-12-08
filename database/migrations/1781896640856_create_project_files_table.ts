@@ -34,6 +34,11 @@ export default class extends BaseSchema {
       table.string('color')
       table.integer('infill')
       table.double('layer_height')
+      // Set when the file's name contains an unambiguous prohibited-item term
+      // (file_name_moderation_service.ts). The upload isn't blocked, but any
+      // quote with this file is held as needs_review / prohibited_item_suspected
+      // - no price, no checkout - until a moderator clears it.
+      table.enum('moderation_flag', ['prohibited_item_suspected']).nullable()
 
       table.timestamp('created_at')
       table.timestamp('updated_at')

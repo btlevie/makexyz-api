@@ -32,6 +32,9 @@ export default {
         ['status']: {
           tsType: "'pending' | 'processing' | 'completed' | 'failed' | 'stored'",
         },
+        ['moderation_flag']: {
+          tsType: "'prohibited_item_suspected'",
+        },
         ['technology']: {
           tsType: "'fdm' | 'sla' | 'sls'",
         },
