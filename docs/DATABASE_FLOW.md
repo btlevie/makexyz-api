@@ -298,6 +298,25 @@ Statuses:
 * `completed`
 * `failed`
 
+### Manual quotes at checkout
+
+A manufacturer's custom quote (`quotes.vendor_id` set) is paid while it's `sent`: **paying is the acceptance**. Before any card is touched, checkout requires that:
+* the payer is the project's own customer;
+* the quote is unexpired and configured (address and tax);
+* the vendor can still take orders (active, on the current agreement, with a ready payout method).
+
+When the hold is authorized, one transaction:
+* marks the quote `accepted`;
+* creates the order already `accepted`, with `vendor_id` set to the quote's vendor and no routing stage (there's no open pool);
+* writes the status history and the vendor payout;
+* marks the project `ordered`.
+
+The payment is then captured straight away. A capture that fails leaves the order accepted with the payment still authorized, and an hourly job (`CaptureManualOrders`) retries it.
+
+If the vendor superseded the quote, or it expired, while the customer was paying (e.g. during 3D Secure), the hold is released and nothing is charged.
+
+The inquiry thread gets the order (`conversations.order_id`), so it stays open while the order is live.
+
 ---
 
 # Payments
@@ -468,6 +487,13 @@ Vendor payouts represent money owed to vendors after work is completed. There is
 * Never shipping (MakeXYZ pays for labels) or tax
 
 If staff change a part's material on an accepted order (via the lock override), the pending payout is recalculated; a material with no rate refuses the change.
+
+**Manual orders** are paid differently, because the vendor priced the work and ships it themselves:
+* each part or service line, less the platform commission snapshotted on the quote when it was sent (`quotes.commission_rate`), rounded per line in integer cents;
+* plus 100% of each shipping line;
+* no per-material rates and no production-time fee.
+
+The breakdown records each line's `lineKind` and the `commissionRate`, and is created when the customer pays (the acceptance).
 
 **Rails.** Vendors choose how they're paid, and must have a ready payout method before they can accept orders:
 

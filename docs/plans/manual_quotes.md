@@ -1,4 +1,4 @@
-> Approved plan. **Steps 1–4 (vendor profiles and search, manual projects, quote authoring and sending, and the customer side) are implemented**; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2. Companion plan: [messaging_moderation.md](./messaging_moderation.md).
+> Approved plan. **Steps 1–5 (vendor profiles and search, manual projects, quote authoring and sending, the customer side, and checkout with the manual payout) are implemented**; see "Implementation notes" at the end. Step 7 (prohibited-item rules) landed with messaging Step 2. Companion plan: [messaging_moderation.md](./messaging_moderation.md).
 
 # Manual quotes: inquiry → vendor quote → order
 
@@ -625,3 +625,20 @@ Where the build differs from the plan text above:
 - **The decline reason is moderated.** It's posted as the customer's own message, so it can't be used to slip contact details past moderation. A blocked reason doesn't undo the decline. The thread also gets a `quote_ref` note, and the project goes back to `draft`.
 - **An expired or superseded quote** can't be configured (409), even before ExpireManualQuotes has run.
 - **Still refused for manual quotes:** the instant-quote accept, quantities and production-time endpoints (409; paying accepts a manual quote in Step 5), and pay / PayPal-order (404 until Step 5).
+
+### Step 5 (done, 2026-12-07)
+
+Built as planned: the same `pay` and `paypal-order` endpoints, with `finalizeAuthorization` branching for manual quotes. On a manual quote the order is created already `accepted` for the quote's vendor, with no routing (`routeNewOrder` isn't called). The status history and payout are written in the same transaction, then the payment is captured. `CaptureManualOrders` (hourly) retries a failed capture. `computeManualPayoutBreakdown` works out the payout, and `computePayoutBreakdown` dispatches to it for manual orders. `order_items.line_kind` is copied from the quote.
+
+Where the build differs from the plan text above:
+- **The quote is paid while `sent`.** Paying moves it to `accepted` in the same transaction as the order; there's no separate accept step, and the instant-quote accept endpoint still returns 409 for manual quotes.
+- **Checks run before the card is touched**, so a refusal never charges anything: only the project's customer (403); a sent, unexpired quote (409); configured with an address and tax (422); a vendor still eligible (409, "nothing was charged"). The PayPal-order endpoint applies the same checks.
+- **A quote that changes during payment is refused.** The quote row is locked and re-checked when the hold is authorized. If the vendor superseded it, or it expired, while the customer was paying (e.g. in 3D Secure), the hold is released at the provider, the attempt is failed, and nothing is charged.
+- **The payout breakdown** records `lineKind` per line and the `commissionRate`. Material fields are null where a line has none.
+- **The project becomes `ordered`**, which also stops the vendor drafting new revisions on it.
+- **The inquiry thread carries the order:**
+  - It gets `conversations.order_id` and a `quote_ref` note.
+  - It reopens if it had idled.
+  - The idle sweep leaves it open while the order is live.
+  - Moderation sees the order's status through it.
+- The fake payment gateway gains `failNextCapture()` for testing the retry.

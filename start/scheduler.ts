@@ -36,6 +36,7 @@ import RefreshPlaceIds from '#jobs/refresh_place_ids'
 import PurgeSearchEventCoordinates from '#jobs/purge_search_event_coordinates'
 import RecomputeVendorResponseStats from '#jobs/recompute_vendor_response_stats'
 import ExpireManualQuotes from '#jobs/expire_manual_quotes'
+import CaptureManualOrders from '#jobs/capture_manual_orders'
 
 /**
  * Abandoned instant-quote cleanup, in two stages so it stays reversible for a
@@ -142,3 +143,10 @@ RecomputeVendorResponseStats.schedule({})
  * quote still being sent.
  */
 ExpireManualQuotes.schedule({}).id('expire-manual-quotes').cron('40 * * * *').run()
+
+/**
+ * Hourly: a manual order is captured at checkout; one whose capture failed
+ * is retried here. Overlap-safe: capture locks the payment and only moves an
+ * authorized one.
+ */
+CaptureManualOrders.schedule({}).id('capture-manual-orders').cron('25 * * * *').run()

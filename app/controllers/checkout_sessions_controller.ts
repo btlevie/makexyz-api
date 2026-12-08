@@ -1,5 +1,9 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import { DateTime } from 'luxon'
+import Customer from '#models/customer'
 import Order from '#models/order'
+import Vendor from '#models/vendor'
+import { eligibilityProblems } from '#services/manual_quote_service'
 import type Project from '#models/project'
 import Quote from '#models/quote'
 import OrderTransformer from '#transformers/order_transformer'
@@ -11,6 +15,7 @@ import {
   authorizeCheckoutSession,
   createCheckoutSession,
   CheckoutSessionNotActiveError,
+  isManualQuote,
   PaymentAuthorizationFailedError,
   QuoteNotAcceptedError,
 } from '#services/checkout_service'
@@ -47,6 +52,11 @@ export default class CheckoutSessionsController {
     const existingOrder = await Order.findBy('quoteId', quote.id)
     if (existingOrder) {
       return await serialize(OrderTransformer.transform(await this.loadForResponse(existingOrder)))
+    }
+
+    if (isManualQuote(quote)) {
+      const refusal = await this.manualPayRefusal(ctx, project, quote)
+      if (refusal) return this.sendRefusal(response, refusal)
     }
 
     // Only a quote staff configured on a guest's behalf can still lack a
@@ -98,9 +108,12 @@ export default class CheckoutSessionsController {
     if ('error' in found) {
       return response.notFound({ error: found.error })
     }
-    const { quote } = found
+    const { project, quote } = found
 
-    if (quote.status !== 'accepted') {
+    if (isManualQuote(quote)) {
+      const refusal = await this.manualPayRefusal(ctx, project, quote)
+      if (refusal) return this.sendRefusal(response, refusal)
+    } else if (quote.status !== 'accepted') {
       return response.unprocessableEntity({
         error: `Quote ${quote.uuid} must be accepted before checkout`,
       })
@@ -119,11 +132,6 @@ export default class CheckoutSessionsController {
     if (!project) {
       return { error: 'Project not found' }
     }
-    // Paying for a manufacturer's custom quote is manual-quote Step 5; until
-    // then it never reaches the instant-quote checkout (or routing).
-    if (project.source === 'manual') {
-      return { error: 'Quote not found' }
-    }
 
     const quote = await Quote.query()
       .where('uuid', params.uuid)
@@ -133,6 +141,51 @@ export default class CheckoutSessionsController {
       return { error: 'Quote not found' }
     }
     return { project, quote }
+  }
+
+  /**
+   * Why a manufacturer's custom quote can't be paid right now, or null when
+   * it can. Only its own customer pays, only while it's sent and unexpired,
+   * only once it's configured (address + tax), and only while the vendor can
+   * still take orders - all checked before any card is touched, so a refusal
+   * never charges anything.
+   */
+  private async manualPayRefusal(
+    ctx: HttpContext,
+    project: Project,
+    quote: Quote
+  ): Promise<{ status: 403 | 409 | 422; error: string } | null> {
+    const customer = ctx.auth.user ? await Customer.findBy('userId', ctx.auth.user.id) : null
+    if (!customer || customer.id !== project.customerId) {
+      return { status: 403, error: 'Only the customer can pay for this quote' }
+    }
+    if (quote.status !== 'sent' || (quote.expiresAt && quote.expiresAt <= DateTime.now())) {
+      return {
+        status: 409,
+        error: 'This quote is no longer open - ask the manufacturer for a new one.',
+      }
+    }
+    if (!quote.addressId || !quote.stripeTaxCalculationId) {
+      return { status: 422, error: 'Add your shipping address to the quote before paying.' }
+    }
+    const vendor = await Vendor.find(quote.vendorId!)
+    if (!vendor || eligibilityProblems(vendor).length > 0) {
+      return {
+        status: 409,
+        error: "This manufacturer can't take orders right now - nothing was charged.",
+      }
+    }
+    return null
+  }
+
+  private sendRefusal(
+    response: HttpContext['response'],
+    refusal: { status: 403 | 409 | 422; error: string }
+  ) {
+    const body = { error: refusal.error }
+    if (refusal.status === 403) return response.forbidden(body)
+    if (refusal.status === 409) return response.conflict(body)
+    return response.unprocessableEntity(body)
   }
 
   private async loadForResponse(order: Order): Promise<Order> {

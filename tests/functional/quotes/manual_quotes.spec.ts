@@ -392,9 +392,8 @@ test.group('Manual quotes | authoring and sending', (group) => {
     await expectStatus(client.get(quotesPath(project)).withSession(other.session), 404)
   })
 
-  // Configure has a manual branch (Step 4, manual_quotes_customer.spec.ts);
-  // accept and checkout stay closed to custom quotes until Step 5.
-  test("a custom quote can't go through the instant-quote accept or checkout", async ({
+  // Paying for a custom quote is covered in manual_checkout.spec.ts (Step 5).
+  test("a custom quote can't be accepted, or paid for before it's configured", async ({
     client,
   }) => {
     const { customer, vendor, project } = await manualProject(client)
@@ -408,7 +407,7 @@ test.group('Manual quotes | authoring and sending', (group) => {
         .post(`${base}/pay`)
         .withSession(customer.session)
         .json({ provider: 'stripe', providerToken: 'pm_card_visa' }),
-      404
+      422
     )
   })
 })

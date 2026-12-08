@@ -9,8 +9,11 @@ export type PayoutBreakdown = {
   lines: {
     orderItemId: number
     description: string
-    materialId: number
-    materialName: string
+    /** Null on a manual order's lines that name no material (services, shipping). */
+    materialId: number | null
+    materialName: string | null
+    /** Manual orders: what the line is - shipping lines carry no commission. */
+    lineKind?: 'part' | 'service' | 'shipping'
     /** Decimal strings, dollars. */
     itemTotal: string
     percentage: string
@@ -18,6 +21,8 @@ export type PayoutBreakdown = {
   }[]
   /** Passed through to the vendor in full. */
   productionTimeFee: string
+  /** Manual orders: the platform commission snapshotted on the quote when it was sent. */
+  commissionRate?: string
   /** Set when an admin releases a held payout at a different amount. */
   adjustment?: {
     previousAmount: string

@@ -4,6 +4,12 @@
  * order_acceptance_service). Releasing an expired, never-accepted
  * authorization is a separate, later piece of this same flow - see
  * checkout_expiration_service.
+ *
+ * Manual quotes (written by a vendor - docs/plans/manual_quotes.md, section
+ * 5) are paid while `sent`: paying is the acceptance. The order is created
+ * already `accepted` by that vendor, with its payout, and captured right
+ * away - no routing, no open pool. A capture that fails is retried by
+ * CaptureManualOrders.
  */
 import string from '@adonisjs/core/helpers/string'
 import logger from '@adonisjs/core/services/logger'
@@ -22,6 +28,13 @@ import {
 } from '#services/payment_gateway_service'
 import { getTaxCalculator } from '#services/tax_calculator_service'
 import { routeNewOrder } from '#services/order_routing_service'
+import Conversation from '#models/conversation'
+import OrderStatusHistory from '#models/order_status_history'
+import Project from '#models/project'
+import Vendor from '#models/vendor'
+import { computeManualPayoutBreakdown } from '#services/payout_calculation_service'
+import { createPayoutForAcceptedOrder } from '#services/vendor_payout_service'
+import { postSystemMessage } from '#services/message_service'
 
 /**
  * How long a checkout session waits for a vendor to accept before releasing
@@ -52,6 +65,19 @@ export class PaymentAuthorizationFailedError extends Error {
   }
 }
 
+/** A vendor-written quote (manual project) - paid while `sent`; paying accepts it. */
+export function isManualQuote(quote: Pick<Quote, 'vendorId'>): boolean {
+  return quote.vendorId !== null
+}
+
+/** Whether a quote can be paid for now: an accepted instant quote, or a sent manual one. */
+export function isPayable(quote: Pick<Quote, 'vendorId' | 'status'>): boolean {
+  return isManualQuote(quote) ? quote.status === 'sent' : quote.status === 'accepted'
+}
+
+/** The manual quote changed (superseded, expired, declined) between checkout and authorization. */
+class ManualQuoteNoLongerOpenError extends Error {}
+
 /**
  * Finds or creates the active checkout session for a quote - idempotent, so a
  * retried/duplicate create request never authorizes payment twice against the
@@ -62,8 +88,12 @@ export async function createCheckoutSession(
   quote: Quote,
   customerId: number | null
 ): Promise<CheckoutSession> {
-  if (quote.status !== 'accepted') {
-    throw new QuoteNotAcceptedError(`Quote ${quote.uuid} must be accepted before checkout`)
+  if (!isPayable(quote)) {
+    throw new QuoteNotAcceptedError(
+      isManualQuote(quote)
+        ? `Quote ${quote.uuid} is no longer open`
+        : `Quote ${quote.uuid} must be accepted before checkout`
+    )
   }
 
   const existing = await CheckoutSession.query()
@@ -173,6 +203,36 @@ export async function authorizeCheckoutSession(
     return { status: 'requires_action', clientSecret: result.clientSecret }
   }
 
+  if (isManualQuote(quote)) {
+    try {
+      const { payment, order } = await finalizeManualAuthorization(
+        checkoutSession,
+        quote,
+        provider,
+        result.transactionId,
+        existingPayment
+      )
+      return { status: 'authorized', payment, order }
+    } catch (error) {
+      if (!(error instanceof ManualQuoteNoLongerOpenError)) throw error
+      // The vendor replaced (or the clock expired) the quote while the
+      // customer was paying: release the hold rather than charge for an offer
+      // that no longer stands.
+      await getPaymentGateway(provider)
+        .cancel(result.transactionId)
+        .catch((cancelError) => {
+          logger.error(
+            { quoteUuid: quote.uuid, error: String(cancelError) },
+            'Failed to release the hold on a manual quote that closed during checkout'
+          )
+        })
+      await failAttempt(checkoutSession, existingPayment)
+      throw new PaymentAuthorizationFailedError(
+        'This quote changed while you were paying - nothing was charged. Please review the latest quote.'
+      )
+    }
+  }
+
   const { payment, order } = await finalizeAuthorization(
     checkoutSession,
     quote,
@@ -264,16 +324,7 @@ async function finalizeAuthorization(
         { client: trx }
       )
 
-      await order.related('items').createMany(
-        quote.items.map((item) => ({
-          projectFileId: item.projectFileId,
-          itemType: item.itemType,
-          description: item.description,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          total: item.total,
-        }))
-      )
+      await order.related('items').createMany(orderItemsFrom(quote))
 
       return { payment, order }
     })
@@ -294,6 +345,187 @@ async function finalizeAuthorization(
       }
       return result
     })
+}
+
+/** Quote lines as immutable order lines - line_kind travels, so a payout can be computed from the order alone. */
+function orderItemsFrom(quote: Quote) {
+  return quote.items.map((item) => ({
+    projectFileId: item.projectFileId,
+    itemType: item.itemType,
+    lineKind: item.lineKind,
+    description: item.description,
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+    total: item.total,
+  }))
+}
+
+/**
+ * A manual quote's authorized hold: in one transaction the quote becomes
+ * `accepted`, the order is created already `accepted` by the quote's vendor
+ * (no routing), its status history and vendor payout are written, and the
+ * project is `ordered`. The quote row is locked and re-checked, so a quote
+ * the vendor superseded (or that expired) mid-checkout is refused with
+ * ManualQuoteNoLongerOpenError - the caller releases the hold. After commit:
+ * capture (retried by CaptureManualOrders if it fails) and the thread note.
+ */
+async function finalizeManualAuthorization(
+  checkoutSession: CheckoutSession,
+  quote: Quote,
+  provider: PaymentProviderName,
+  transactionId: string,
+  pendingPayment: Payment | null
+): Promise<{ payment: Payment; order: Order }> {
+  await quote.load('items')
+  const vendor = await Vendor.findOrFail(quote.vendorId!)
+
+  const result = await db.transaction(async (trx) => {
+    const locked = await Quote.query({ client: trx })
+      .where('id', quote.id)
+      .forUpdate()
+      .firstOrFail()
+    if (locked.status !== 'sent' || (locked.expiresAt && locked.expiresAt <= DateTime.now())) {
+      throw new ManualQuoteNoLongerOpenError()
+    }
+    const now = DateTime.now()
+
+    let payment: Payment
+    if (pendingPayment) {
+      pendingPayment.useTransaction(trx)
+      pendingPayment.merge({ status: 'authorized', authorizedAt: now })
+      await pendingPayment.save()
+      payment = pendingPayment
+    } else {
+      payment = await Payment.create(
+        {
+          checkoutSessionId: checkoutSession.id,
+          provider,
+          transactionId,
+          amount: quote.total,
+          status: 'authorized',
+          authorizedAt: now,
+          providerFee: '0.00',
+          netAmount: quote.total,
+        },
+        { client: trx }
+      )
+    }
+
+    quote.useTransaction(trx)
+    quote.status = 'accepted'
+    await quote.save()
+
+    const order = await Order.create(
+      {
+        uuid: string.uuid(),
+        quoteId: quote.id,
+        customerId: checkoutSession.customerId,
+        projectId: checkoutSession.projectId,
+        vendorId: vendor.id,
+        orderNumber: `ORD-${string.generateRandom(10).toUpperCase()}`,
+        subtotal: quote.subtotal,
+        tax: quote.tax,
+        total: quote.total,
+        // Paying accepted it: no routing stage, no open pool.
+        status: 'accepted',
+        routingStage: null,
+        shippingMethod: null,
+        shippingFeeAmount: quote.shippingFeeAmount,
+        productionTimeBusinessDays: null,
+        productionTimeFeeAmount: null,
+        addressId: quote.addressId!,
+      },
+      { client: trx }
+    )
+    await order.related('items').createMany(orderItemsFrom(quote))
+    await OrderStatusHistory.create(
+      { orderId: order.id, oldStatus: 'open', newStatus: 'accepted', changedById: null },
+      { client: trx }
+    )
+
+    const breakdown = await computeManualPayoutBreakdown(order, trx)
+    await createPayoutForAcceptedOrder(order, vendor, breakdown, trx)
+
+    await Project.query({ client: trx })
+      .where('id', checkoutSession.projectId!)
+      .update({ status: 'ordered', updated_at: now.toSQL() })
+
+    return { payment, order }
+  })
+
+  try {
+    await captureCheckoutSession(result.order)
+  } catch (error) {
+    // The order stands - payment was authorized. CaptureManualOrders retries.
+    logger.error(
+      { orderUuid: result.order.uuid, error: String(error) },
+      'Capture failed for a manual order; it will be retried'
+    )
+  }
+  await attachOrderToInquiry(result.order, quote)
+  return result
+}
+
+/**
+ * Points the inquiry thread at the new order (so moderation sees the order's
+ * status and the thread stays open while it's live), reopens it if it had
+ * idled, and posts a note. Best effort - the order is paid whatever happens.
+ */
+async function attachOrderToInquiry(order: Order, quote: Quote) {
+  try {
+    const project = await Project.find(order.projectId!)
+    if (!project?.conversationId) return
+    const conversation = await Conversation.findOrFail(project.conversationId)
+    const reopen = conversation.status === 'read_only' && conversation.closedReason === 'idle'
+    conversation.merge({
+      orderId: order.id,
+      ...(reopen ? { status: 'open' as const, closedReason: null, readOnlyAt: null } : {}),
+    })
+    await conversation.save()
+    await postSystemMessage(
+      conversation,
+      `The customer paid for quote #${quote.revision}. Order ${order.orderNumber} is now with the manufacturer.`,
+      { kind: 'quote_ref', type: 'quote', id: quote.id, uuid: quote.uuid }
+    )
+  } catch (error) {
+    logger.error(
+      { orderUuid: order.uuid, error: String(error) },
+      'Failed to link a manual order to its inquiry thread'
+    )
+  }
+}
+
+/**
+ * Hourly: captures manual orders whose payment is still only authorized (a
+ * capture that failed at checkout). Safe to repeat - captureCheckoutSession
+ * locks the payment and only moves an `authorized` one.
+ */
+export async function captureManualOrders(): Promise<{ captured: number; failed: number }> {
+  const orders = await Order.query()
+    .where('status', 'accepted')
+    .whereHas('quote', (query) => query.whereNotNull('vendorId'))
+    .whereExists((query) =>
+      query
+        .from('checkout_sessions')
+        .join('payments', 'payments.checkout_session_id', 'checkout_sessions.id')
+        .whereRaw('checkout_sessions.quote_id = orders.quote_id')
+        .where('payments.status', 'authorized')
+    )
+  let captured = 0
+  let failed = 0
+  for (const order of orders) {
+    try {
+      await captureCheckoutSession(order)
+      captured++
+    } catch (error) {
+      failed++
+      logger.warn(
+        { orderUuid: order.uuid, error: String(error) },
+        'Manual order capture retry failed'
+      )
+    }
+  }
+  return { captured, failed }
 }
 
 export class OrderNotCapturableError extends Error {

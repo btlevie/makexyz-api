@@ -482,6 +482,12 @@ export async function closeExpiredConversations(now = DateTime.now()) {
         .orWhere((inner) => inner.whereNull('lastMessageAt').where('createdAt', '<', idleCutoff))
     )
   for (const conversation of idle) {
+    // An inquiry that became a manual order is that order's thread: it stays
+    // open for as long as the order is live, however quiet it gets.
+    if (conversation.orderId) {
+      const order = await Order.find(conversation.orderId)
+      if (isOrderLive(conversation, order, now)) continue
+    }
     await closeConversation(conversation, 'idle')
     closed++
   }

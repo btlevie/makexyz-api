@@ -112,12 +112,19 @@ export class FakePaymentGateway implements PaymentGateway {
   private transactions = new Map<string, FakeTransaction>()
   private nextId = 1
   private nextAuthorize: 'authorized' | 'requires_action' | 'declined' = 'authorized'
+  private failCaptures = 0
 
   /** Test-only: clears all state between test groups. */
   reset(): void {
     this.transactions.clear()
     this.nextId = 1
     this.nextAuthorize = 'authorized'
+    this.failCaptures = 0
+  }
+
+  /** Test-only: the next capture() fails (the provider is down), leaving the hold in place. */
+  failNextCapture(): void {
+    this.failCaptures++
   }
 
   /** Test-only: the next authorize() needs customer action (like a 3D Secure card). */
@@ -186,6 +193,10 @@ export class FakePaymentGateway implements PaymentGateway {
   }
 
   async capture(transactionId: string): Promise<CaptureResult> {
+    if (this.failCaptures > 0) {
+      this.failCaptures--
+      throw new PaymentGatewayError('Capture failed (fake)')
+    }
     const transaction = this.transactions.get(transactionId)
     if (!transaction) {
       throw new PaymentGatewayError(`Unknown transaction ${transactionId}`)
