@@ -152,7 +152,18 @@ An instant-quote upload's file name is checked against the prohibited-item rules
 
 A manual project's files are different: the vendor copies them in from the inquiry thread's scanned attachments (`project_files.message_attachment_id`). They're stored as-is (`status = 'stored'`), with no technology, material or slicing, because the vendor prices them by hand.
 
-SLS files get a geometry-only analysis instead of a traditional slice: PrusaSlicer has no powder-bed-fusion process, so the slicer service reads volume, bounding box, and surface area directly from the mesh (`prusa-slicer --info` plus a small surface-area calculation) rather than generating toolpaths. There's no G-code, no support/model material split (the surrounding powder bed is the support, reclaimed after the build), and `printTimeEstimatedSeconds` is a geometry-based approximation rather than a physics-simulated slicer output. Like SLA, SLS files aren't priceable yet - no pricing algorithm exists for either.
+SLS files get a geometry-only analysis instead of a traditional slice: PrusaSlicer has no powder-bed-fusion process, so the slicer service reads volume, bounding box, and surface area directly from the mesh (`prusa-slicer --info` plus a small surface-area calculation) rather than generating toolpaths. There's no G-code, no support/model material split (the surrounding powder bed is the support, reclaimed after the build), and `printTimeEstimatedSeconds` is a geometry-based approximation rather than a physics-simulated slicer output. Like SLA, SLS files aren't priced instantly - no pricing algorithm exists for either. Their parts go through review instead (see "Parts that need review" under Quotes). `GET /v1/materials` marks each technology with `instantPricing`: true when it has an active `pricing_configs` row (only FDM today), read from the database rather than a list in code.
+
+`GET /v1/projects/:projectUuid/files` lists every part on a project, with the same access as the quote routes. The quote page uses it to rebuild itself on any device, including from an emailed quote link.
+
+**3D previews.** The quote page draws each part from an STL:
+- **STL uploads:** the original file is the preview.
+- **Other formats (STEP, OBJ, IGES...):** the slicer converts every upload to STL anyway. On the first slice after upload, it saves that STL (before any orientation) beside the original as `{name}_preview.stl`, and reports the key as `project_files.preview_storage_key`.
+- **Saved once per upload:** the slicing job carries `needsPreview`, which is true only when the file has no preview key and isn't an STL (`sqs_service.ts`). A technology change re-slices with `needsPreview: false`, so nothing new is written. The key survives the change, because the mesh is the same.
+- **Cleanup:** the preview is deleted with the file's other storage (removing a part, project purge).
+- **Serving:** `GET /v1/projects/files/:uuid/preview` returns a 10-minute signed S3 link, with the same access as `GET files/:uuid`. The browser asks for a fresh link each time it downloads, so an expired link never breaks a preview.
+- **`hasPreview`:** on the file says whether there's anything to link to yet.
+- **CORS:** the S3 bucket needs a rule allowing `GET` from the website's origins.
 
 ---
 
@@ -190,6 +201,27 @@ other lines carry over unchanged, and a quote that was already configured has it
 tax recomputed. Automatic requotes (a material change, a newly sliced part) keep
 the quantities from the latest revision, and a part quoted for the first time
 starts at one.
+
+### Parts that need review
+
+A part the pricing engine can't price gets no line when the project is auto-quoted: one on a technology with no calculator (SLA, SLS), or with no active pricing configuration (FDM with its config deactivated). This is the fallback whenever pricing a line fails, so `instantPricing` being true is not a promise. The quote is still written, even with no lines at all. A measured part with no line on the latest live revision is **unpriced**.
+* `PATCH .../accept` returns 409 (`code: 'unpriced_parts'`) while any part is unpriced, so a partial quote can't be checked out. The customer removes the part, switches it to FDM, or submits the quote for review.
+* `POST /v1/projects/:projectUuid/quotes/:uuid/submit-review` takes a quantity for each unpriced part (exactly those parts), an optional note, and an email if the project has none.
+  * It moves the latest draft revision to `needs_review` with `review_reason = 'manual_pricing_required'`.
+  * It stores the request in `quotes.review_request` (`{ submittedAt, quantities: { [projectFileUuid]: n }, note }`).
+  * While any submitted part is still unpriced, a requote keeps the review pending and carries the request forward.
+* Staff see these quotes in `GET /v1/admin/quotes/needs-review`, with each part's measurements. `POST /v1/admin/quotes/:uuid/price` takes a unit price per submitted part.
+  * It writes a new `draft` revision with the existing lines plus a hand-priced line per part. Their `pricing_snapshot` is `{ manual: true, technology, materialId, unitPrice, pricedById, pricedAt }`; customers only see `{ manual: true }`.
+  * Shipping, lead time and tax are recomputed if the quote was configured.
+  * The reviewed revision is retired as `rejected` / `superseded`.
+  * The customer is emailed that the quote is ready.
+* A hand-priced line keeps its unit price while the part's technology and material stay the same: a quantity change multiplies it, and requotes carry it over. Changing either sends the part back to unpriced.
+
+### Quote emails
+
+`POST /v1/projects/:projectUuid/email` records the guest's email (see Users) and emails them the quote. "Your quote is ready" is sent after staff pricing.
+* Both emails link to `${INSTANT_QUOTE_URL}/<project uuid>?access=<project grant>`, which opens the quote on any device for 30 days without an account.
+* Each project gets at most 5 emails a day.
 
 ### Manual quotes
 
@@ -452,6 +484,12 @@ Upon acceptance:
 1. The order is assigned to the vendor.
 2. The payment authorization is captured.
 3. Production begins.
+
+---
+
+## Order Numbers
+
+Every order gets a number like `ORD-7K2M9QX4AB` (`generateOrderNumber()` in `order_number_service.ts`). It's unique, enforced by a unique index on `orders.order_number`, because it's the customer's order page address: `/order/ORD-…` on the site, served by `GET /v1/orders/:orderNumber`. That endpoint matches the number whatever its case, and has the same access check as `GET /v1/projects/:projectUuid/order`: the project's grant, the owning customer, or staff. An unknown number and someone else's order both get a 404. Uuids stay the internal identifier everywhere else (vendor routes, rating links).
 
 ---
 

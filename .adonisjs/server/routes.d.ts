@@ -13,6 +13,9 @@ export type ScannedRoutes = {
     'auth.invitations.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'auth.invitations.accept': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'profile.profile.show': { paramsTuple?: []; params?: {} }
+    'profile.profile.update': { paramsTuple?: []; params?: {} }
+    'profile.account_quotes.index': { paramsTuple?: []; params?: {} }
+    'profile.account_orders.index': { paramsTuple?: []; params?: {} }
     'profile.access_tokens.destroy': { paramsTuple?: []; params?: {} }
     'profile.addresses.index': { paramsTuple?: []; params?: {} }
     'profile.addresses.store': { paramsTuple?: []; params?: {} }
@@ -30,6 +33,9 @@ export type ScannedRoutes = {
     'projects.project_files.update_slicing_result': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.project_files.update_slicing_progress': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.project_files.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'projects.project_files.preview': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'projects.project_files.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
+    'projects.project_files.destroy': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.quotes.store': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
     'projects.quotes.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
     'projects.quotes.show': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
@@ -38,6 +44,8 @@ export type ScannedRoutes = {
     'projects.quotes.configure': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.update_quantities': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.accept': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
+    'projects.quotes.reopen': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
+    'projects.quotes.submit_review': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.checkout_sessions.pay': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.checkout_sessions.paypal_order': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.orders.show': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
@@ -59,6 +67,7 @@ export type ScannedRoutes = {
     'vendors.show': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
     'vendor_ratings.index': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
     'vendors.similar': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
+    'orders.show_by_number': { paramsTuple: [ParamValue]; params: {'orderNumber': ParamValue} }
     'ratings.guest': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'ratings.vendor_ratings.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'ratings.vendor_ratings.store': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -123,6 +132,7 @@ export type ScannedRoutes = {
     'admin.admin_orders.refund': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_orders.mark_delivered': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_quotes.split': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_quotes.price': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_payouts.index': { paramsTuple?: []; params?: {} }
     'admin.admin_vendor_payouts.release': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_payouts.cancel': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -185,9 +195,13 @@ export type ScannedRoutes = {
     'event_stream': { paramsTuple?: []; params?: {} }
     'auth.invitations.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'profile.profile.show': { paramsTuple?: []; params?: {} }
+    'profile.account_quotes.index': { paramsTuple?: []; params?: {} }
+    'profile.account_orders.index': { paramsTuple?: []; params?: {} }
     'profile.addresses.index': { paramsTuple?: []; params?: {} }
     'profile.addresses.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.project_files.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'projects.project_files.preview': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'projects.project_files.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
     'projects.quotes.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
     'projects.quotes.show': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.production_time_options': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
@@ -202,6 +216,7 @@ export type ScannedRoutes = {
     'vendors.show': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
     'vendor_ratings.index': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
     'vendors.similar': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
+    'orders.show_by_number': { paramsTuple: [ParamValue]; params: {'orderNumber': ParamValue} }
     'ratings.vendor_ratings.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'locations.index': { paramsTuple?: []; params?: {} }
     'locations.show': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
@@ -249,9 +264,13 @@ export type ScannedRoutes = {
     'event_stream': { paramsTuple?: []; params?: {} }
     'auth.invitations.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'profile.profile.show': { paramsTuple?: []; params?: {} }
+    'profile.account_quotes.index': { paramsTuple?: []; params?: {} }
+    'profile.account_orders.index': { paramsTuple?: []; params?: {} }
     'profile.addresses.index': { paramsTuple?: []; params?: {} }
     'profile.addresses.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.project_files.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'projects.project_files.preview': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'projects.project_files.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
     'projects.quotes.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
     'projects.quotes.show': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.production_time_options': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
@@ -266,6 +285,7 @@ export type ScannedRoutes = {
     'vendors.show': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
     'vendor_ratings.index': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
     'vendors.similar': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
+    'orders.show_by_number': { paramsTuple: [ParamValue]; params: {'orderNumber': ParamValue} }
     'ratings.vendor_ratings.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'locations.index': { paramsTuple?: []; params?: {} }
     'locations.show': { paramsTuple: [ParamValue]; params: {'slug': ParamValue} }
@@ -324,6 +344,7 @@ export type ScannedRoutes = {
     'profile.email_verifications.confirm': { paramsTuple: [ParamValue,ParamValue]; params: {'userUuid': ParamValue,'emailHash': ParamValue} }
     'projects.project_files.store_instant_quote_files': { paramsTuple?: []; params?: {} }
     'projects.quotes.store': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
+    'projects.quotes.submit_review': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.checkout_sessions.pay': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.checkout_sessions.paypal_order': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.projects.capture_email': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
@@ -361,6 +382,7 @@ export type ScannedRoutes = {
     'admin.admin_orders.refund': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_orders.mark_delivered': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_quotes.split': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_quotes.price': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_payouts.release': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_payouts.cancel': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_payouts.retry': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -390,6 +412,7 @@ export type ScannedRoutes = {
     'webhooks.easypost_webhooks': { paramsTuple?: []; params?: {} }
   }
   PATCH: {
+    'profile.profile.update': { paramsTuple?: []; params?: {} }
     'profile.addresses.update': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.project_files.update_technology': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'projects.project_files.update_material': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -400,6 +423,7 @@ export type ScannedRoutes = {
     'projects.quotes.configure': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.update_quantities': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'projects.quotes.accept': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
+    'projects.quotes.reopen': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'ratings.vendor_ratings.update': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_orders.accept': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_orders.start_production': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -417,6 +441,7 @@ export type ScannedRoutes = {
   }
   DELETE: {
     'profile.addresses.destroy': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'projects.project_files.destroy': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_addresses.destroy': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_profile.destroy_image': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_manual_projects.destroy_file': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'fileUuid': ParamValue} }

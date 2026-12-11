@@ -10,6 +10,7 @@ import ProductionTimeOptionTransformer from '#transformers/production_time_optio
 import {
   configureQuoteValidator,
   createQuoteValidator,
+  submitQuoteReviewValidator,
   updateQuoteQuantitiesValidator,
 } from '#validators/quote'
 import {
@@ -32,6 +33,7 @@ import {
   requantifyQuote,
   slowestPrintTimeSeconds,
   UnpriceableLineError,
+  unpricedFiles,
   type QuoteAddressInput,
   type ResolvedPricingConfigs,
 } from '#services/quote_generation_service'
@@ -48,6 +50,12 @@ import {
   staffCanReach,
 } from '#services/project_grant_service'
 import { attachLeadCustomer } from '#services/lead_customer_service'
+import {
+  PaymentAlreadyAuthorizedError,
+  QuoteNotReopenableError,
+  reopenQuote,
+} from '#services/checkout_service'
+import { QuoteReviewError, submitQuoteForReview } from '#services/quote_review_service'
 
 /**
  * A manufacturer's custom quote (docs/plans/manual_quotes.md) is priced by its
@@ -55,6 +63,9 @@ import { attachLeadCustomer } from '#services/lead_customer_service'
  * production-time, quantity and accept endpoints don't apply to it.
  */
 const NOT_FOR_MANUAL_QUOTES = "This doesn't apply to a manufacturer's custom quote"
+
+const UNPRICED_PARTS =
+  'Some parts need review. Submit your quote for review, or remove those parts.'
 
 /** Statuses of a manual project's quotes its customer may see - never a draft or a held quote. */
 const CUSTOMER_VISIBLE_MANUAL_STATUSES: Quote['status'][] = ['sent', 'accepted', 'rejected']
@@ -315,6 +326,7 @@ export default class QuotesController {
         .where('uuid', addressUuid)
         .where('ownerType', 'customer')
         .where('customerId', project.customerId ?? -1)
+        .whereNull('archivedAt')
         .first()
       if (!existing) {
         return response.unprocessableEntity({ error: `Address ${addressUuid} not found` })
@@ -518,12 +530,117 @@ export default class QuotesController {
       })
     }
 
+    // Checking out without the parts that couldn't be priced instantly would
+    // silently drop them from the order.
+    const unpriced = await unpricedFiles(project.id)
+    if (unpriced.length > 0) {
+      return response.conflict({ error: UNPRICED_PARTS, code: 'unpriced_parts' })
+    }
+
     quote.status = 'accepted'
     await quote.save()
     await quote.load('items', (q) => q.preload('projectFile'))
     await quote.load('address')
 
     return await serialize(QuoteTransformer.transform(quote))
+  }
+
+  /**
+   * Takes back "Continue to payment": an accepted instant quote nobody has paid
+   * for becomes an editable draft again (a new revision carrying the same
+   * lines and shipping - see checkout_service#reopenQuote). Refused once
+   * payment is authorized. Public, same access as accept.
+   */
+  async reopen(ctx: HttpContext) {
+    const { params, response, serialize } = ctx
+
+    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    if (!project) {
+      return response.notFound({ error: 'Project not found' })
+    }
+    if (project.source === 'manual') {
+      return response.conflict({ error: NOT_FOR_MANUAL_QUOTES })
+    }
+
+    const quote = await Quote.query()
+      .where('uuid', params.uuid)
+      .where('projectId', project.id)
+      .first()
+    if (!quote) {
+      return response.notFound({ error: 'Quote not found' })
+    }
+
+    try {
+      const reopened = await reopenQuote(project, quote)
+      await reopened.load('items', (q) => q.preload('projectFile'))
+      await reopened.load('address')
+      return await serialize(QuoteTransformer.transform(reopened))
+    } catch (error) {
+      if (
+        error instanceof QuoteNotReopenableError ||
+        error instanceof PaymentAlreadyAuthorizedError
+      ) {
+        return response.conflict({ error: error.message })
+      }
+      throw error
+    }
+  }
+
+  /**
+   * Submits an instant quote for review when some of its parts can't be
+   * priced instantly (see quote_review_service.ts). Same access as accept.
+   * A guest with no email on the project must give one - it's where the
+   * price is sent.
+   */
+  async submitReview(ctx: HttpContext) {
+    const { params, request, response, serialize, auth } = ctx
+    const { email, marketingOptIn, items, note } = await request.validateUsing(
+      submitQuoteReviewValidator
+    )
+
+    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    if (!project) {
+      return response.notFound({ error: 'Project not found' })
+    }
+    if (project.source === 'manual') {
+      return response.conflict({ error: NOT_FOR_MANUAL_QUOTES })
+    }
+
+    const quote = await Quote.query()
+      .where('uuid', params.uuid)
+      .where('projectId', project.id)
+      .first()
+    if (!quote) {
+      return response.notFound({ error: 'Quote not found' })
+    }
+
+    if (!project.customerId && !email) {
+      return response.unprocessableEntity({
+        error: "Add your email so we can send you the price when it's ready",
+      })
+    }
+
+    try {
+      const submitted = await submitQuoteForReview(
+        project,
+        quote,
+        { items, note },
+        auth.user?.id ?? null
+      )
+      if (email) {
+        await attachLeadCustomer(project, email, marketingOptIn)
+      }
+      await submitted.load('items', (q) => q.preload('projectFile'))
+      await submitted.load('address')
+      return await serialize(QuoteTransformer.transform(submitted))
+    } catch (error) {
+      if (error instanceof QuoteReviewError) {
+        return error.status === 409
+          ? response.conflict({ error: error.message })
+          : response.unprocessableEntity({ error: error.message })
+      }
+      throw error
+    }
   }
 
   /**

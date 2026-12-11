@@ -23,6 +23,13 @@ export interface ApiDefinition {
   profile: {
     profile: {
       show: typeof routes['profile.profile.show']
+      update: typeof routes['profile.profile.update']
+    }
+    accountQuotes: {
+      index: typeof routes['profile.account_quotes.index']
+    }
+    accountOrders: {
+      index: typeof routes['profile.account_orders.index']
     }
     accessTokens: {
       destroy: typeof routes['profile.access_tokens.destroy']
@@ -52,6 +59,9 @@ export interface ApiDefinition {
       updateSlicingResult: typeof routes['projects.project_files.update_slicing_result']
       updateSlicingProgress: typeof routes['projects.project_files.update_slicing_progress']
       show: typeof routes['projects.project_files.show']
+      preview: typeof routes['projects.project_files.preview']
+      index: typeof routes['projects.project_files.index']
+      destroy: typeof routes['projects.project_files.destroy']
     }
     quotes: {
       store: typeof routes['projects.quotes.store']
@@ -62,6 +72,8 @@ export interface ApiDefinition {
       configure: typeof routes['projects.quotes.configure']
       updateQuantities: typeof routes['projects.quotes.update_quantities']
       accept: typeof routes['projects.quotes.accept']
+      reopen: typeof routes['projects.quotes.reopen']
+      submitReview: typeof routes['projects.quotes.submit_review']
     }
     checkoutSessions: {
       pay: typeof routes['projects.checkout_sessions.pay']
@@ -110,6 +122,9 @@ export interface ApiDefinition {
   }
   vendorRatings: {
     index: typeof routes['vendor_ratings.index']
+  }
+  orders: {
+    showByNumber: typeof routes['orders.show_by_number']
   }
   ratings: {
     guest: typeof routes['ratings.guest']
@@ -209,6 +224,7 @@ export interface ApiDefinition {
     adminQuotes: {
       needsReview: typeof routes['admin.admin_quotes.needs_review']
       split: typeof routes['admin.admin_quotes.split']
+      price: typeof routes['admin.admin_quotes.price']
     }
     adminOrders: {
       refund: typeof routes['admin.admin_orders.refund']

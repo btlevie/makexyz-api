@@ -9,7 +9,7 @@ import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import Project from '#models/project'
-import type ProjectFile from '#models/project_file'
+import ProjectFile from '#models/project_file'
 import Quote from '#models/quote'
 import type QuoteItem from '#models/quote_item'
 import {
@@ -37,10 +37,11 @@ export type QuoteLineRequest = { projectFile: ProjectFile; quantity: number }
  * One resolved config per technology that currently has a real pricing
  * calculator. Only `fdm` exists today - `sla`/`sls` are added here (not as a
  * signature change to priceLine) once their calculators and config tables
- * exist, per docs/DATABASE_FLOW.md's staged rollout.
+ * exist, per docs/DATABASE_FLOW.md's staged rollout. Null when the technology
+ * has no active configuration: its lines are then unpriceable (go to review).
  */
 export type ResolvedPricingConfigs = {
-  fdm: ResolvedFdmPricingConfig
+  fdm: ResolvedFdmPricingConfig | null
 }
 
 export class UnpriceableLineError extends Error {
@@ -51,7 +52,82 @@ export class UnpriceableLineError extends Error {
 }
 
 /** Plain string column, not a DB enum - a future second trigger is just a new value here. */
-export type QuoteReviewReason = 'unfulfillable_technology_mix' | 'prohibited_item_suspected'
+export type QuoteReviewReason =
+  | 'unfulfillable_technology_mix'
+  | 'prohibited_item_suspected'
+  // The customer submitted parts the pricing engine can't price (e.g. SLA/SLS)
+  // for staff to price by hand - see QuotesController#submitReview and
+  // AdminQuotesController#price.
+  | 'manual_pricing_required'
+
+/**
+ * A line staff priced by hand (AdminQuotesController#price). Its unit price is
+ * kept while the part's technology and material stay the same - quantity
+ * changes multiply it, and requotes carry it over (see
+ * auto_quote_service.ts) - because the pricing engine can't reproduce it.
+ */
+export type ManualPricingSnapshot = {
+  manual: true
+  technology: string | null
+  materialId: number | null
+  unitPrice: string
+  pricedById: number
+  pricedAt: string
+}
+
+export function isManualSnapshot(snapshot: unknown): snapshot is ManualPricingSnapshot {
+  return (
+    typeof snapshot === 'object' &&
+    snapshot !== null &&
+    (snapshot as { manual?: unknown }).manual === true
+  )
+}
+
+/** A quote_items row for a hand-priced line at `quantity`. */
+export function manualLineToItem(
+  projectFile: ProjectFile,
+  snapshot: ManualPricingSnapshot,
+  quantity: number
+) {
+  return {
+    projectFileId: projectFile.id,
+    itemType: 'printing',
+    description: projectFile.originalName,
+    quantity,
+    unitPrice: snapshot.unitPrice,
+    total: roundCurrency(Number(snapshot.unitPrice) * quantity).toFixed(2),
+    pricingConfigId: null,
+    pricingSnapshot: snapshot,
+  }
+}
+
+/**
+ * The project's measured parts that have no line on the current quote - what
+ * the customer must submit for review (or remove) before checking out. A
+ * project split into several lineages counts a part as priced when the latest
+ * revision of any live lineage has it; older revisions don't count (a part
+ * switched from FDM to SLA is still on the FDM-era revisions). Failed and
+ * still-slicing files aren't included - they can't be priced by anyone yet.
+ */
+export async function unpricedFiles(projectId: number): Promise<ProjectFile[]> {
+  const quotes = await Quote.query().where('projectId', projectId).preload('items')
+  const latestByLineage = new Map<number, Quote>()
+  for (const quote of quotes) {
+    const root = quote.originQuoteId ?? quote.id
+    const current = latestByLineage.get(root)
+    if (!current || quote.revision > current.revision) latestByLineage.set(root, quote)
+  }
+  const priced = new Set<number>()
+  for (const quote of latestByLineage.values()) {
+    if (quote.status === 'rejected') continue
+    for (const item of quote.items) if (item.projectFileId !== null) priced.add(item.projectFileId)
+  }
+  const files = await ProjectFile.query()
+    .where('projectId', projectId)
+    .where('status', 'completed')
+    .orderBy('id')
+  return files.filter((file) => !priced.has(file.id))
+}
 
 /**
  * The distinct set of technologies a quote's items need a vendor to
@@ -91,6 +167,18 @@ export function priceLine(
 
   switch (projectFile.technology) {
     case 'fdm':
+      // Too big for the printer: the slicer measured it without slicing, so
+      // there's nothing to price from. Staff quote it through review.
+      if (projectFile.exceedsBuildVolume) {
+        throw new UnpriceableLineError(
+          `Project file ${projectFile.uuid} is larger than the printer's build volume`
+        )
+      }
+      if (!configs.fdm) {
+        throw new UnpriceableLineError(
+          `Project file ${projectFile.uuid}: no active pricing configuration for "fdm"`
+        )
+      }
       return priceFdmLine(project, projectFile, quantity, configs.fdm)
     case 'sla':
     case 'sls':
@@ -194,10 +282,19 @@ export async function persistQuote(
     createdById?: number | null
     originQuoteId?: number | null
     trx?: TransactionClientContract
+    /**
+     * Extra lines carried over as-is - hand-priced lines a requote keeps
+     * (see auto_quote_service.ts). Already in quote_items shape.
+     */
+    keptItems?: ReturnType<typeof manualLineToItem>[]
+    /** A review still pending on the previous revision, carried forward. */
+    review?: { reason: QuoteReviewReason; request: Quote['reviewRequest'] } | null
   } = {}
 ): Promise<Quote> {
+  const keptItems = options.keptItems ?? []
   const subtotal = roundCurrency(
-    pricedLines.reduce((sum, line) => sum + line.result.calculation.finalPriceRounded, 0)
+    pricedLines.reduce((sum, line) => sum + line.result.calculation.finalPriceRounded, 0) +
+      keptItems.reduce((sum, item) => sum + Number(item.total), 0)
   )
 
   // Best-effort: an initial quote has no destination yet, so tax can't be
@@ -217,12 +314,15 @@ export async function persistQuote(
   // 'needs_review' value.
   const requiredTechnologies = [
     ...new Set(
-      pricedLines
-        .map((line) => line.projectFile.technology)
-        .filter((technology): technology is NonNullable<typeof technology> => technology !== null)
+      [
+        ...pricedLines.map((line) => line.projectFile.technology),
+        ...keptItems.map((item) => item.pricingSnapshot.technology),
+      ].filter((technology): technology is NonNullable<typeof technology> => technology !== null)
     ),
   ]
-  const fulfillable = await hasAnyCapableVendor(requiredTechnologies)
+  // Nothing priced yet (e.g. every part waits for review) is nothing to fulfil yet.
+  const fulfillable =
+    requiredTechnologies.length === 0 ? true : await hasAnyCapableVendor(requiredTechnologies)
   // A file whose name names a prohibited item holds the quote for a moderator
   // (file_name_moderation_service.ts) - ahead of any other review reason.
   const prohibitedSuspected = pricedLines.some(
@@ -230,9 +330,11 @@ export async function persistQuote(
   )
   const reviewReason: QuoteReviewReason | null = prohibitedSuspected
     ? 'prohibited_item_suspected'
-    : fulfillable
-      ? null
-      : 'unfulfillable_technology_mix'
+    : options.review
+      ? options.review.reason
+      : fulfillable
+        ? null
+        : 'unfulfillable_technology_mix'
 
   const run = async (trx: TransactionClientContract) => {
     // Row lock, not a model refresh - this is what serializes concurrent
@@ -259,6 +361,8 @@ export async function persistQuote(
         total: subtotal.toFixed(2),
         status: reviewReason ? 'needs_review' : 'draft',
         reviewReason,
+        reviewRequest:
+          reviewReason && reviewReason === options.review?.reason ? options.review.request : null,
         generatedBy: 'system',
         productionTimeBusinessDays: standardBusinessDays,
         // Explicit null, not omitted - an omitted FK leaves the in-memory
@@ -270,7 +374,7 @@ export async function persistQuote(
       { client: trx }
     )
 
-    await quote.related('items').createMany(pricedLines.map(pricedLineToItem))
+    await quote.related('items').createMany([...pricedLines.map(pricedLineToItem), ...keptItems])
 
     return quote
   }
@@ -508,6 +612,7 @@ export async function configureQuote(
         total: pricing ? pricing.total.toFixed(2) : latestQuote.subtotal,
         status: needsReview ? 'needs_review' : 'draft',
         reviewReason: needsReview ? latestQuote.reviewReason : null,
+        reviewRequest: needsReview ? latestQuote.reviewRequest : null,
         generatedBy: latestQuote.generatedBy,
         destinationCountry: input.destinationCountry,
         shippingMethod: input.shippingMethod,
@@ -535,6 +640,22 @@ export async function configureQuote(
 
     return configured
   })
+}
+
+/**
+ * Whether `quote` is still the latest revision *within its own lineage* (a
+ * project can have independent lineages once a quote has been split). Pay and
+ * reopen use it so an older revision - e.g. an accepted one the customer has
+ * since reopened and changed - can't be acted on from a stale tab.
+ */
+export async function isLatestInLineage(quote: Quote): Promise<boolean> {
+  const lineageRoot = quote.originQuoteId ?? quote.id
+  const currentLatest = await Quote.query()
+    .where('projectId', quote.projectId!)
+    .where((q) => q.where('id', lineageRoot).orWhere('originQuoteId', lineageRoot))
+    .orderBy('revision', 'desc')
+    .firstOrFail()
+  return currentLatest.id === quote.id
 }
 
 /**
@@ -630,6 +751,9 @@ export async function requantifyQuote(
     }
     const projectFile = item.projectFile
     const quantity = quantities.get(projectFile.id)!
+    if (isManualSnapshot(item.pricingSnapshot)) {
+      return manualLineToItem(projectFile, item.pricingSnapshot, quantity)
+    }
     return pricedLineToItem({
       projectFile,
       result: priceLine(project, { projectFile, quantity }, configs),
@@ -673,6 +797,7 @@ export async function requantifyQuote(
         total: pricing ? pricing.total.toFixed(2) : subtotal.toFixed(2),
         status: latestQuote.status,
         reviewReason: latestQuote.reviewReason,
+        reviewRequest: latestQuote.reviewRequest,
         generatedBy: latestQuote.generatedBy,
         destinationCountry: latestQuote.destinationCountry,
         shippingMethod: latestQuote.shippingMethod,

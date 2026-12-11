@@ -767,6 +767,7 @@ export async function configureManualQuote(
       .where('uuid', input.address.addressUuid)
       .where('ownerType', 'customer')
       .where('customerId', project.customerId ?? -1)
+      .whereNull('archivedAt')
       .first()
     if (!existing) {
       throw new ManualQuoteError(`Address ${input.address.addressUuid} not found`)

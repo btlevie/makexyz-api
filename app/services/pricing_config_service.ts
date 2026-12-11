@@ -6,7 +6,8 @@
  * calculation rather than reaching back to the database per constant.
  *
  * There is deliberately no in-code fallback configuration: if the active row is
- * missing, ambiguous, or malformed this throws. Quoting $0 because a constant
+ * ambiguous or malformed this throws (and getActiveFdmConfig throws when it's
+ * missing, too). Quoting $0 because a constant
  * silently defaulted is far worse than refusing to quote.
  */
 import db from '@adonisjs/lucid/services/db'
@@ -37,16 +38,41 @@ function toNumber(value: unknown, field: string, problems: string[]): number {
   return parsed
 }
 
+/**
+ * Technologies with an active pricing configuration - what GET /materials
+ * reports as `instantPricing`. Having one doesn't guarantee a part prices
+ * (there may be no calculator for it yet); a part that can't be priced falls
+ * through to review (see auto_quote_service.ts).
+ */
+export async function activePricingTechnologies(): Promise<Set<string>> {
+  const rows = await PricingConfig.query().where('isActive', true).distinct('technology')
+  return new Set(rows.map((row) => row.technology))
+}
+
+/** Like findActiveFdmConfig, but a missing configuration is an error too. */
 export async function getActiveFdmConfig(): Promise<ResolvedFdmPricingConfig> {
+  const config = await findActiveFdmConfig()
+  if (!config) {
+    throw new PricingConfigurationError(
+      'No active FDM pricing configuration found. Seed or activate one before quoting.'
+    )
+  }
+  return config
+}
+
+/**
+ * The active FDM configuration, or null when none is active (FDM isn't
+ * instantly priced then - its parts go to review). Ambiguous or malformed
+ * configurations still throw: those are operator mistakes, not a choice.
+ */
+export async function findActiveFdmConfig(): Promise<ResolvedFdmPricingConfig | null> {
   const active = await PricingConfig.query()
     .where('technology', 'fdm')
     .where('isActive', true)
     .preload('fdmValues')
 
   if (active.length === 0) {
-    throw new PricingConfigurationError(
-      'No active FDM pricing configuration found. Seed or activate one before quoting.'
-    )
+    return null
   }
   if (active.length > 1) {
     const ids = active.map((config) => config.id).join(', ')

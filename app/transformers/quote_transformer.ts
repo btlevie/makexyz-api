@@ -19,6 +19,9 @@ export default class QuoteTransformer extends BaseTransformer<Quote> {
       // tailor its "further review needed" message per reason without a
       // backend change next time a second trigger reason exists.
       reviewReason: this.resource.reviewReason,
+      // What the customer submitted for review (manual_pricing_required):
+      // { submittedAt, quantities: { [projectFileUuid]: n }, note }.
+      reviewRequest: this.resource.reviewRequest,
       revision: this.resource.revision,
       generatedBy: this.resource.generatedBy,
       subtotal: this.resource.subtotal,
@@ -57,7 +60,9 @@ export default class QuoteTransformer extends BaseTransformer<Quote> {
         unitPrice: item.unitPrice,
         total: item.total,
         // Full calculation breakdown, for support and auditing.
-        pricing: item.pricingSnapshot,
+        // A hand-priced line (staff) shows only that it was priced by hand -
+        // not who priced it.
+        pricing: item.pricingSnapshot?.manual === true ? { manual: true } : item.pricingSnapshot,
       })),
     }
   }

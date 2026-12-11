@@ -24,3 +24,11 @@ export const loginValidator = vine.create({
   email: email(),
   password: vine.string(),
 })
+
+/**
+ * The signed-in user's own profile edit (PATCH /v1/account/profile). Only the
+ * name for now: email and password changes need their own confirm flows.
+ */
+export const updateProfileValidator = vine.create({
+  fullName: vine.string().trim().minLength(1).maxLength(255),
+})

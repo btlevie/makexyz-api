@@ -335,6 +335,12 @@ export default await Env.create(new URL('../', import.meta.url), {
   | account needed).
   */
   RATINGS_URL: Env.schema.string.optionalWhen(() => process.env.NODE_ENV !== 'production'),
+  /*
+  | INSTANT_QUOTE_URL is the website's instant-quote page (e.g.
+  | https://makexyz.com/quote). Quote emails link customers to
+  | `${INSTANT_QUOTE_URL}/<project uuid>?access=<project grant>`.
+  */
+  INSTANT_QUOTE_URL: Env.schema.string.optionalWhen(() => process.env.NODE_ENV !== 'production'),
   GSC_SERVICE_ACCOUNT_KEY_BASE64: Env.schema.string.optional(),
   GSC_SITE_URL: Env.schema.string.optional(),
 })

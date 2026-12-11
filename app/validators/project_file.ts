@@ -61,9 +61,26 @@ export const slicingProgressValidator = vine.create({
 
 const SLICE_VARIANTS = ['baseline', 'infill_probe', 'layer_height_probe'] as const
 
+/**
+ * Why slicing failed, sent by the slicer with a failed result. The first four
+ * are problems with the customer's file; 'internal' is ours (storage, the
+ * slicer's own output, anything unexpected). The quote page shows a message
+ * per code, never the raw error.
+ */
+export const SLICING_FAILURE_REASONS = [
+  'empty_file',
+  'unreadable',
+  'not_watertight',
+  'unsliceable',
+  'internal',
+] as const
+export type SlicingFailureReason = (typeof SLICING_FAILURE_REASONS)[number]
+
 export const sliceResultValidator = vine.create({
   status: vine.enum(['completed', 'failed'] as const),
   gcodeStorageKey: vine.string().optional(),
+  // Sent only on the first slice of a non-STL upload (see sqs_service.ts).
+  previewStorageKey: vine.string().optional(),
   volume: vine.number().optional(),
   x: vine.number().optional(),
   y: vine.number().optional(),
@@ -75,6 +92,11 @@ export const sliceResultValidator = vine.create({
   printTimeEstimatedSeconds: vine.number().optional(),
   surfaceAreaMm2: vine.number().optional(),
   error: vine.string().optional(),
+  // Optional: a slicer deployed before codes existed sends only `error`.
+  reason: vine.enum(SLICING_FAILURE_REASONS).optional(),
+  // The part was measured but is too big for the printer, so it wasn't sliced:
+  // no G-code or variants come with it.
+  exceedsBuildVolume: vine.boolean().optional(),
   variants: vine
     .array(
       vine.object({

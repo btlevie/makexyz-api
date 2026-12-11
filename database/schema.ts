@@ -8,8 +8,10 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
 export class AddressSchema extends BaseModel {
-  static $columns = ['city', 'country', 'createdAt', 'customerId', 'id', 'isDefault', 'label', 'line1', 'line2', 'ownerType', 'postalCode', 'recipientName', 'state', 'updatedAt', 'uuid', 'vendorId'] as const
+  static $columns = ['archivedAt', 'city', 'country', 'createdAt', 'customerId', 'id', 'isDefault', 'label', 'line1', 'line2', 'ownerType', 'postalCode', 'recipientName', 'state', 'updatedAt', 'uuid', 'vendorId'] as const
   $columns = AddressSchema.$columns
+  @column.dateTime()
+  declare archivedAt: DateTime | null
   @column()
   declare city: string
   @column()
@@ -1125,12 +1127,18 @@ export class ProjectFileSliceVariantSchema extends BaseModel {
 }
 
 export class ProjectFileSchema extends BaseModel {
-  static $columns = ['colorId', 'createdAt', 'fileSize', 'fileStorageKey', 'gcodeStorageKey', 'id', 'infill', 'layerHeight', 'materialId', 'messageAttachmentId', 'mimeType', 'modelMaterialGrams', 'moderationFlag', 'originalName', 'printTimeEstimatedSeconds', 'projectId', 'slicingProgressPercent', 'slicingProgressStage', 'status', 'supportMaterialGrams', 'surfaceAreaMm2', 'technology', 'updatedAt', 'uuid', 'volume', 'x', 'y', 'z'] as const
+  static $columns = ['colorId', 'createdAt', 'exceedsBuildVolume', 'failureDetail', 'failureReason', 'fileSize', 'fileStorageKey', 'gcodeStorageKey', 'id', 'infill', 'layerHeight', 'materialId', 'messageAttachmentId', 'mimeType', 'modelMaterialGrams', 'moderationFlag', 'originalName', 'previewStorageKey', 'printTimeEstimatedSeconds', 'projectId', 'slicingProgressPercent', 'slicingProgressStage', 'status', 'supportMaterialGrams', 'surfaceAreaMm2', 'technology', 'updatedAt', 'uuid', 'volume', 'x', 'y', 'z'] as const
   $columns = ProjectFileSchema.$columns
   @column()
   declare colorId: number | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime | null
+  @column()
+  declare exceedsBuildVolume: boolean
+  @column()
+  declare failureDetail: string | null
+  @column()
+  declare failureReason: string | null
   @column()
   declare fileSize: bigint | number
   @column()
@@ -1155,6 +1163,8 @@ export class ProjectFileSchema extends BaseModel {
   declare moderationFlag: 'prohibited_item_suspected' | null
   @column()
   declare originalName: string
+  @column()
+  declare previewStorageKey: string | null
   @column()
   declare printTimeEstimatedSeconds: number | null
   @column()
@@ -1333,7 +1343,7 @@ export class QuoteItemSchema extends BaseModel {
 }
 
 export class QuoteSchema extends BaseModel {
-  static $columns = ['addressId', 'commissionRate', 'createdAt', 'createdById', 'destinationCountry', 'expiresAt', 'generatedBy', 'id', 'notes', 'originQuoteId', 'productionTimeBusinessDays', 'productionTimeFeeAmount', 'projectId', 'quotedDestinationCountry', 'quotedDestinationPostalCode', 'rejectedAt', 'rejectionReason', 'reviewReason', 'revision', 'sentAt', 'shippingFeeAmount', 'shippingMethod', 'status', 'stripeTaxCalculationId', 'subtotal', 'supersededByQuoteId', 'tax', 'total', 'updatedAt', 'uuid', 'vendorId'] as const
+  static $columns = ['addressId', 'commissionRate', 'createdAt', 'createdById', 'destinationCountry', 'expiresAt', 'generatedBy', 'id', 'notes', 'originQuoteId', 'productionTimeBusinessDays', 'productionTimeFeeAmount', 'projectId', 'quotedDestinationCountry', 'quotedDestinationPostalCode', 'rejectedAt', 'rejectionReason', 'reviewReason', 'reviewRequest', 'revision', 'sentAt', 'shippingFeeAmount', 'shippingMethod', 'status', 'stripeTaxCalculationId', 'subtotal', 'supersededByQuoteId', 'tax', 'total', 'updatedAt', 'uuid', 'vendorId'] as const
   $columns = QuoteSchema.$columns
   @column()
   declare addressId: number | null
@@ -1371,6 +1381,8 @@ export class QuoteSchema extends BaseModel {
   declare rejectionReason: 'abandoned' | 'declined' | 'superseded' | null
   @column()
   declare reviewReason: string | null
+  @column()
+  declare reviewRequest: any | null
   @column()
   declare revision: number
   @column.dateTime()

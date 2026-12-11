@@ -19,6 +19,9 @@ import {
   PaymentAuthorizationFailedError,
   QuoteNotAcceptedError,
 } from '#services/checkout_service'
+import { isLatestInLineage } from '#services/quote_generation_service'
+
+const QUOTE_CHANGED = 'Your quote changed. Review the latest price before paying.'
 
 export default class CheckoutSessionsController {
   /**
@@ -52,6 +55,12 @@ export default class CheckoutSessionsController {
     const existingOrder = await Order.findBy('quoteId', quote.id)
     if (existingOrder) {
       return await serialize(OrderTransformer.transform(await this.loadForResponse(existingOrder)))
+    }
+
+    // An accepted revision the customer has since reopened and changed is no
+    // longer the offer - paying it from a stale tab would charge the old total.
+    if (!isManualQuote(quote) && !(await isLatestInLineage(quote))) {
+      return response.conflict({ error: QUOTE_CHANGED })
     }
 
     if (isManualQuote(quote)) {
@@ -109,6 +118,12 @@ export default class CheckoutSessionsController {
       return response.notFound({ error: found.error })
     }
     const { project, quote } = found
+
+    // Checked before the status: a reopened revision is no longer accepted,
+    // and "your quote changed" is what the customer needs to hear.
+    if (!isManualQuote(quote) && !(await isLatestInLineage(quote))) {
+      return response.conflict({ error: QUOTE_CHANGED })
+    }
 
     if (isManualQuote(quote)) {
       const refusal = await this.manualPayRefusal(ctx, project, quote)

@@ -362,7 +362,8 @@ test.group('Projects | change file technology', (group) => {
   })
 
   test('throttles once the limit is exceeded', async ({ client }) => {
-    const limit = 5
+    // instantQuoteResliceThrottle in start/limiter.ts - its own bucket, not the upload's.
+    const limit = 30
     for (let attempt = 0; attempt < limit; attempt++) {
       const { projectFile, grant } = await createSlicedFdmFile()
       const allowed = await patchTechnology(client, projectFile)

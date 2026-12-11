@@ -73,6 +73,7 @@ export default class PurgeExpiredProjects extends Job<PurgeExpiredProjectsPayloa
       for (const key of [
         projectFile.fileStorageKey,
         projectFile.gcodeStorageKey,
+        projectFile.previewStorageKey,
         ...projectFile.sliceVariants.map((variant) => variant.gcodeStorageKey),
       ]) {
         if (key) {

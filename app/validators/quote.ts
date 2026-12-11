@@ -70,3 +70,23 @@ export const configureQuoteValidator = vine.create({
   /** The guest's explicit follow-up-email choice - see lead_customer_service.ts. */
   marketingOptIn: vine.boolean().optional(),
 })
+
+/**
+ * Submitting an instant quote for review: the quantity wanted of each part the
+ * pricing engine couldn't price, plus an email when the project has none yet
+ * (staff email the price) and an optional note for whoever prices it.
+ */
+export const submitQuoteReviewValidator = vine.create({
+  email: vine.string().trim().email().maxLength(254).optional(),
+  marketingOptIn: vine.boolean().optional(),
+  items: vine
+    .array(
+      vine.object({
+        projectFileUuid: vine.string().uuid(),
+        quantity: quantity(),
+      })
+    )
+    .minLength(1)
+    .distinct('projectFileUuid'),
+  note: vine.string().trim().maxLength(500).optional(),
+})

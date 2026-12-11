@@ -8,7 +8,14 @@ export default class OrderTransformer extends BaseTransformer<Order> {
     return {
       uuid: this.resource.uuid,
       orderNumber: this.resource.orderNumber,
+      // Only when the caller preloaded the project: the customer's order
+      // page uses it to find the quote and its grant.
+      ...(this.resource.project ? { projectUuid: this.resource.project.uuid } : {}),
+      // Only when the caller preloaded the quote: after a split, checkout
+      // uses it to tell which of the project's quotes this order paid for.
+      ...(this.resource.quote ? { quoteUuid: this.resource.quote.uuid } : {}),
       status: this.resource.status,
+      createdAt: this.resource.createdAt,
       subtotal: this.resource.subtotal,
       tax: this.resource.tax,
       total: this.resource.total,

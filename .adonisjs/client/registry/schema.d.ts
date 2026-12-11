@@ -115,6 +115,42 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['show']>>>
     }
   }
+  'profile.profile.update': {
+    methods: ["PATCH"]
+    pattern: '/v1/account/profile'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/user').updateProfileValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/user').updateProfileValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'profile.account_quotes.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/account/quotes'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account_quotes_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account_quotes_controller').default['index']>>>
+    }
+  }
+  'profile.account_orders.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/account/orders'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/account_orders_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/account_orders_controller').default['index']>>>
+    }
+  }
   'profile.access_tokens.destroy': {
     methods: ["POST"]
     pattern: '/v1/account/logout'
@@ -319,6 +355,42 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/project_files_controller').default['show']>>>
     }
   }
+  'projects.project_files.preview': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/projects/files/:uuid/preview'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/project_files_controller').default['preview']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/project_files_controller').default['preview']>>>
+    }
+  }
+  'projects.project_files.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/projects/:projectUuid/files'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { projectUuid: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/project_files_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/project_files_controller').default['index']>>>
+    }
+  }
+  'projects.project_files.destroy': {
+    methods: ["DELETE"]
+    pattern: '/v1/projects/files/:uuid'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/project_files_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/project_files_controller').default['destroy']>>>
+    }
+  }
   'projects.quotes.store': {
     methods: ["POST"]
     pattern: '/v1/projects/:projectUuid/quotes'
@@ -413,6 +485,30 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/quotes_controller').default['accept']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/quotes_controller').default['accept']>>>
+    }
+  }
+  'projects.quotes.reopen': {
+    methods: ["PATCH"]
+    pattern: '/v1/projects/:projectUuid/quotes/:uuid/reopen'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { projectUuid: ParamValue; uuid: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/quotes_controller').default['reopen']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/quotes_controller').default['reopen']>>>
+    }
+  }
+  'projects.quotes.submit_review': {
+    methods: ["POST"]
+    pattern: '/v1/projects/:projectUuid/quotes/:uuid/submit-review'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/quote').submitQuoteReviewValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { projectUuid: ParamValue; uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/quote').submitQuoteReviewValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/quotes_controller').default['submitReview']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/quotes_controller').default['submitReview']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'projects.checkout_sessions.pay': {
@@ -665,6 +761,18 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/vendors_controller').default['similar']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/vendors_controller').default['similar']>>>
+    }
+  }
+  'orders.show_by_number': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/orders/:orderNumber'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { orderNumber: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/orders_controller').default['showByNumber']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/orders_controller').default['showByNumber']>>>
     }
   }
   'ratings.guest': {
@@ -1433,6 +1541,18 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/admin_quote').splitQuoteValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_quotes_controller').default['split']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_quotes_controller').default['split']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_quotes.price': {
+    methods: ["POST"]
+    pattern: '/v1/admin/quotes/:uuid/price'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_quote').priceReviewedQuoteValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_quote').priceReviewedQuoteValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_quotes_controller').default['price']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_quotes_controller').default['price']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'admin.admin_vendor_payouts.index': {

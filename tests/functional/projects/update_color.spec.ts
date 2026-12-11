@@ -132,6 +132,22 @@ test.group('Projects | change file color', (group) => {
     assert.notEqual(projectFile.colorId, foreignColor.id)
   })
 
+  test('repeated edits are not capped by the upload rate limit', async ({ client }) => {
+    const { material, colors } = await createMaterialWithColors('fdm', 'PLA', [
+      { name: 'Black', isDefault: true },
+      { name: 'White', isDefault: false },
+    ])
+    const { projectFile, grant } = await createSlicedFile('fdm', material)
+
+    // .env.test caps uploads at 5 per window; edits have their own, larger bucket.
+    for (let i = 0; i < 12; i++) {
+      const response = await patchColor(client, projectFile)
+        .header('x-project-grant', grant)
+        .json({ colorUuid: colors[i % 2].uuid })
+      response.assertStatus(200)
+    }
+  })
+
   test('returns 404 for an unknown project file', async ({ client }) => {
     const response = await client
       .patch(`/v1/projects/files/${string.uuid()}/color`)

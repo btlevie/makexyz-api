@@ -5,6 +5,7 @@
  * place owns "only one default per owner" and the guest-checkout default
  * label, instead of three copies of the same logic.
  */
+import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import string from '@adonisjs/core/helpers/string'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
@@ -106,7 +107,8 @@ const LOCATION_FIELDS = [
  */
 export async function updateAddress(
   address: Address,
-  input: Partial<Omit<AddressInput, 'ownerType' | 'customerId' | 'vendorId'>>
+  input: Partial<Omit<AddressInput, 'ownerType' | 'customerId' | 'vendorId'>>,
+  options: { archiveInUse?: boolean } = {}
 ): Promise<Address> {
   const changesLocation = LOCATION_FIELDS.some(
     (field) => input[field] !== undefined && (input[field] ?? null) !== address[field]
@@ -116,6 +118,9 @@ export async function updateAddress(
       .where('addressId', address.id)
       .count('* as address_ref_count')
     if (Number(orderCount.$extras.address_ref_count) > 0) {
+      // The customer address book: the edit becomes a new address, and the
+      // old one is archived for the order that ships to it.
+      if (options.archiveInUse) return replaceAddress(address, input)
       throw new AddressInUseError(
         `Address ${address.uuid} is used by an existing order and can't be changed - add a new address instead`
       )
@@ -144,6 +149,61 @@ export async function updateAddress(
 
     return address
   })
+}
+
+/**
+ * Saves `input` over `address` as a new address and archives the old one, in
+ * one transaction. The new address keeps the old one's label and default
+ * unless the input changes them.
+ */
+async function replaceAddress(
+  address: Address,
+  input: Partial<Omit<AddressInput, 'ownerType' | 'customerId' | 'vendorId'>>
+): Promise<Address> {
+  const pick = <K extends keyof typeof input & keyof Address>(key: K) =>
+    input[key] !== undefined ? input[key] : address[key]
+  // Read everything off the old row before archiving it (archiving clears its default).
+  const replacement: AddressInput = {
+    ownerType: address.ownerType,
+    customerId: address.customerId,
+    vendorId: address.vendorId,
+    label: pick('label') as string | null,
+    recipientName: pick('recipientName') as string,
+    line1: pick('line1') as string,
+    line2: pick('line2') as string | null,
+    city: pick('city') as string,
+    state: pick('state') as string | null,
+    postalCode: pick('postalCode') as string,
+    country: pick('country') as string,
+    isDefault: Boolean(input.isDefault ?? address.isDefault),
+  }
+  return db.transaction(async (trx) => {
+    await archive(address, trx)
+    return createAddress(replacement, trx)
+  })
+}
+
+/** Hides an address from its owner's address book; the row stays for whatever points at it. */
+async function archive(address: Address, trx?: TransactionClientContract): Promise<void> {
+  if (trx) address.useTransaction(trx)
+  address.archivedAt = DateTime.now()
+  address.isDefault = false
+  await address.save()
+}
+
+/**
+ * The customer address book's delete: removes the address, or archives it
+ * when a quote, order or shipment still points at it. Returns which happened.
+ */
+export async function removeAddress(address: Address): Promise<'deleted' | 'archived'> {
+  try {
+    await deleteAddress(address)
+    return 'deleted'
+  } catch (error) {
+    if (!(error instanceof AddressInUseError)) throw error
+    await archive(address)
+    return 'archived'
+  }
 }
 
 export class AddressInUseError extends Error {

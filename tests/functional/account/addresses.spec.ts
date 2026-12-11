@@ -130,12 +130,12 @@ test.group('Account | addresses', (group) => {
     deleteResponse.assertStatus(404)
   })
 
-  test('refuses to delete an address referenced by an existing quote', async ({
+  test('deleting an address a quote uses archives it: gone from the list, kept for the quote', async ({
     client,
     assert,
   }) => {
     const { session, customer } = await signup(client)
-    const created = await client.post('/v1/account/addresses').withSession(session).json(validAddress)
+    const created = await client.post('/v1/account/addresses').withSession(session).json({ ...validAddress, isDefault: true })
     const uuid = (created.body().data as { uuid: string }).uuid
     const address = await Address.findByOrFail('uuid', uuid)
 
@@ -153,12 +153,31 @@ test.group('Account | addresses', (group) => {
     })
 
     const deleteResponse = await client.delete(`/v1/account/addresses/${uuid}`).withSession(session)
-    deleteResponse.assertStatus(409)
+    deleteResponse.assertStatus(204)
 
-    assert.isNotNull(await Address.find(address.id))
+    await address.refresh()
+    assert.isNotNull(address.archivedAt)
+    assert.isFalse(Boolean(address.isDefault))
+
+    const list = await client.get('/v1/account/addresses').withSession(session)
+    assert.lengthOf(list.body().data as unknown[], 0)
+    const show = await client.get(`/v1/account/addresses/${uuid}`).withSession(session)
+    show.assertStatus(404)
+    const again = await client.delete(`/v1/account/addresses/${uuid}`).withSession(session)
+    again.assertStatus(404)
   })
 
-  test("refuses to change the location of an address a paid order ships to, but allows relabeling", async ({
+  test('deleting an address nothing uses removes it', async ({ client, assert }) => {
+    const { session } = await signup(client)
+    const created = await client.post('/v1/account/addresses').withSession(session).json(validAddress)
+    const uuid = (created.body().data as { uuid: string }).uuid
+
+    const response = await client.delete(`/v1/account/addresses/${uuid}`).withSession(session)
+    response.assertStatus(204)
+    assert.isNull(await Address.findBy('uuid', uuid))
+  })
+
+  test('moving an address a paid order ships to saves a new one and archives the old; relabeling stays in place', async ({
     client,
     assert,
   }) => {
@@ -180,23 +199,49 @@ test.group('Account | addresses', (group) => {
       status: 'open',
     })
 
-    const moveResponse = await client
-      .patch(`/v1/account/addresses/${uuid}`)
-      .withSession(session)
-      .json({ line1: '742 Evergreen Terrace' })
-    moveResponse.assertStatus(409)
-    await address.refresh()
-    assert.equal(address.line1, '123 Main St')
-
-    // Resubmitting the unchanged value isn't a change.
+    // Resubmitting the unchanged value isn't a change: relabel in place.
     const sameResponse = await client
       .patch(`/v1/account/addresses/${uuid}`)
       .withSession(session)
       .json({ line1: '123 Main St', label: 'Office', isDefault: true })
     sameResponse.assertStatus(200)
-    const updated = (sameResponse.body() as any).data as { label: string; isDefault: boolean }
-    assert.equal(updated.label, 'Office')
-    assert.isTrue(updated.isDefault)
+    const relabeled = (sameResponse.body() as any).data as { uuid: string; label: string; isDefault: boolean }
+    assert.equal(relabeled.uuid, uuid)
+    assert.equal(relabeled.label, 'Office')
+    assert.isTrue(relabeled.isDefault)
+
+    const moveResponse = await client
+      .patch(`/v1/account/addresses/${uuid}`)
+      .withSession(session)
+      .json({ line1: '742 Evergreen Terrace' })
+    moveResponse.assertStatus(200)
+    const moved = (moveResponse.body() as any).data as Record<string, any>
+    assert.notEqual(moved.uuid, uuid)
+    assert.equal(moved.line1, '742 Evergreen Terrace')
+    assert.equal(moved.city, 'Springfield')
+    assert.equal(moved.label, 'Office')
+    assert.isTrue(moved.isDefault)
+
+    // The order still ships to the original, now archived.
+    await address.refresh()
+    assert.equal(address.line1, '123 Main St')
+    assert.isNotNull(address.archivedAt)
+    assert.isFalse(Boolean(address.isDefault))
+
+    const list = await client.get('/v1/account/addresses').withSession(session)
+    const uuids = (list.body().data as Array<{ uuid: string }>).map((a) => a.uuid)
+    assert.deepEqual(uuids, [moved.uuid])
+  })
+
+  test("moving an address with no order changes it in place", async ({ client, assert }) => {
+    const { session } = await signup(client)
+    const created = await client.post('/v1/account/addresses').withSession(session).json(validAddress)
+    const uuid = (created.body().data as { uuid: string }).uuid
+
+    const response = await client.patch(`/v1/account/addresses/${uuid}`).withSession(session).json({ line1: '9 Elm St' })
+    response.assertStatus(200)
+    assert.equal(((response.body() as any).data as { uuid: string }).uuid, uuid)
+    assert.equal((await Address.findByOrFail('uuid', uuid)).line1, '9 Elm St')
   })
 
   test('unauthenticated requests are refused', async ({ client }) => {

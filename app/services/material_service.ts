@@ -8,6 +8,7 @@
  */
 import Material from '#models/material'
 import type MaterialColor from '#models/material_color'
+import { activePricingTechnologies } from '#services/pricing_config_service'
 
 export class MaterialConfigurationError extends Error {
   constructor(message: string) {
@@ -83,6 +84,8 @@ export const ALL_MATERIAL_TECHNOLOGIES = ['fdm', 'sla', 'sls'] as const
 
 export type MaterialCatalogGroup = {
   technology: Material['technology']
+  /** The technology has an active pricing configuration (see activePricingTechnologies). */
+  instantPricing: boolean
   materials: Material[]
 }
 
@@ -94,13 +97,17 @@ export type MaterialCatalogGroup = {
  * at both levels, so the frontend can render the lists as-is.
  */
 export async function listMaterialCatalog(): Promise<MaterialCatalogGroup[]> {
-  const materials = await Material.query()
-    .preload('colors', (query) => query.orderBy('isDefault', 'desc').orderBy('name', 'asc'))
-    .orderBy('isDefault', 'desc')
-    .orderBy('name', 'asc')
+  const [materials, priced] = await Promise.all([
+    Material.query()
+      .preload('colors', (query) => query.orderBy('isDefault', 'desc').orderBy('name', 'asc'))
+      .orderBy('isDefault', 'desc')
+      .orderBy('name', 'asc'),
+    activePricingTechnologies(),
+  ])
 
   return ALL_MATERIAL_TECHNOLOGIES.map((technology) => ({
     technology,
+    instantPricing: priced.has(technology),
     materials: materials.filter((material) => material.technology === technology),
   }))
 }

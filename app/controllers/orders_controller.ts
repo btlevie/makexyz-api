@@ -26,7 +26,35 @@ export default class OrdersController {
       .preload('items')
       .preload('address')
       .preload('shipments')
+      .preload('project')
+      .preload('quote')
 
     return await serialize(OrderTransformer.transform(orders))
+  }
+
+  /**
+   * One order by its number - the customer's order page (`/order/ORD-…`).
+   * Same access as `show`, checked on the order's project: grant, owning
+   * customer or staff. A 404 for an unknown number and for someone else's
+   * order alike, so it never confirms another customer's order exists.
+   */
+  async showByNumber(ctx: HttpContext) {
+    const { params, response, serialize } = ctx
+    const order = await Order.query()
+      .where('orderNumber', String(params.orderNumber).toUpperCase())
+      .preload('project')
+      .first()
+    if (!order?.project) {
+      return response.notFound({ error: 'Order not found' })
+    }
+    const project = await resolveProjectAsStaffOrOwner(ctx, order.project.uuid)
+    if (!project || project.id !== order.projectId) {
+      return response.notFound({ error: 'Order not found' })
+    }
+
+    await order.load((loader) => {
+      loader.load('items').load('address').load('shipments')
+    })
+    return await serialize(OrderTransformer.transform(order))
   }
 }

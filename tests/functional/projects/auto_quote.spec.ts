@@ -248,7 +248,7 @@ test.group('Projects | automatic instant quoting', (group) => {
     assert.deepEqual(revisions, [...new Set(revisions)])
   })
 
-  test('skips an SLA file with a resolved material as unpriceable', async ({ client, assert }) => {
+  test('leaves an SLA file unpriced on a draft, for review', async ({ client, assert }) => {
     await seedPricingConfig()
     const resin = await Material.firstOrCreate(
       { name: 'Standard Resin' },
@@ -272,10 +272,20 @@ test.group('Projects | automatic instant quoting', (group) => {
     const response = await reportCompleted(client, projectFile)
     response.assertStatus(200)
 
-    assert.lengthOf(await Quote.all(), 0)
+    // A draft with no lines, not a missing quote - the customer submits it
+    // for review and staff price the part.
+    const quotes = await Quote.all()
+    assert.lengthOf(quotes, 1)
+    assert.equal(quotes[0].status, 'draft')
+    assert.isNull(quotes[0].reviewReason)
+    assert.equal(Number(quotes[0].subtotal), 0)
+    assert.lengthOf(await QuoteItem.query().where('quoteId', quotes[0].id), 0)
   })
 
-  test('does not quote when no pricing configuration is active', async ({ client, assert }) => {
+  test('leaves FDM parts unpriced, for review, when no pricing configuration is active', async ({
+    client,
+    assert,
+  }) => {
     const { files } = await pendingProject(1)
 
     // The callback must still succeed - failing it would send the slicing job
@@ -283,9 +293,47 @@ test.group('Projects | automatic instant quoting', (group) => {
     const response = await reportCompleted(client, files[0])
     response.assertStatus(200)
 
-    assert.lengthOf(await Quote.all(), 0)
-
     await files[0].refresh()
     assert.equal(files[0].status, 'completed')
+
+    // GET /materials reports fdm as not instantly priced in this state, so
+    // the part goes to review like an SLA part: a draft with no lines.
+    const quotes = await Quote.all()
+    assert.lengthOf(quotes, 1)
+    assert.equal(quotes[0].status, 'draft')
+    assert.lengthOf(await QuoteItem.query().where('quoteId', quotes[0].id), 0)
+  })
+
+  test('an active config with no calculator still leaves the part for review', async ({
+    client,
+    assert,
+  }) => {
+    // instantPricing would say true for SLA here; pricing still fails, and
+    // that failure is what sends the part to review.
+    await PricingConfig.create({ technology: 'sla', name: 'Test SLA', version: 1, isActive: true })
+    const resin = await Material.firstOrCreate(
+      { name: 'Standard Resin' },
+      { uuid: string.uuid(), technology: 'sla', isDefault: true }
+    )
+    const project = await Project.create({ uuid: string.uuid(), customerId: null, status: 'draft' })
+    const projectFile = await ProjectFile.create({
+      uuid: string.uuid(),
+      projectId: project.id,
+      materialId: resin.id,
+      technology: 'sla',
+      fileStorageKey: `projects/${project.uuid}/${string.uuid()}.stl`,
+      originalName: 'part.stl',
+      mimeType: 'model/stl',
+      fileSize: 1024,
+      status: 'pending',
+    })
+
+    const response = await reportCompleted(client, projectFile)
+    response.assertStatus(200)
+
+    const quotes = await Quote.all()
+    assert.lengthOf(quotes, 1)
+    assert.equal(quotes[0].status, 'draft')
+    assert.lengthOf(await QuoteItem.query().where('quoteId', quotes[0].id), 0)
   })
 })

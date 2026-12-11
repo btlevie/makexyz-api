@@ -6,7 +6,7 @@ import { createAddressValidator, updateAddressValidator } from '#validators/addr
 import {
   createAddress,
   updateAddress,
-  deleteAddress,
+  removeAddress,
   AddressInUseError,
 } from '#services/address_service'
 
@@ -27,6 +27,7 @@ export default class AddressesController {
     const addresses = await Address.query()
       .where('customerId', customer.id)
       .where('ownerType', 'customer')
+      .whereNull('archivedAt')
       .orderBy('createdAt', 'desc')
     return await serialize(AddressTransformer.transform(addresses))
   }
@@ -75,7 +76,9 @@ export default class AddressesController {
 
     const input = await request.validateUsing(updateAddressValidator)
     try {
-      const updated = await updateAddress(address, input)
+      // Changing where an address ships to after an order used it saves a
+      // new address (a new uuid) and archives the old one.
+      const updated = await updateAddress(address, input, { archiveInUse: true })
       return await serialize(AddressTransformer.transform(updated))
     } catch (error) {
       if (error instanceof AddressInUseError) {
@@ -97,15 +100,10 @@ export default class AddressesController {
       return response.notFound({ error: 'Address not found' })
     }
 
-    try {
-      await deleteAddress(address)
-      return response.noContent()
-    } catch (error) {
-      if (error instanceof AddressInUseError) {
-        return response.conflict({ error: error.message })
-      }
-      throw error
-    }
+    // An address a quote, order or shipment still uses is archived: gone
+    // from the address book, kept for them.
+    await removeAddress(address)
+    return response.noContent()
   }
 
   private findOwnAddress(customerId: number, uuid: string) {
@@ -113,6 +111,7 @@ export default class AddressesController {
       .where('uuid', uuid)
       .where('customerId', customerId)
       .where('ownerType', 'customer')
+      .whereNull('archivedAt')
       .first()
   }
 }

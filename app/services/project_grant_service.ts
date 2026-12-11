@@ -151,6 +151,12 @@ export async function resolveProjectFile(
     return projectFile
   }
 
+  // A customer-cancelled project (every file removed) is gone for everyone
+  // but staff - its grant and its owner's account no longer reach it.
+  if (projectFile.project.status === 'cancelled') {
+    return null
+  }
+
   if (readGrant(ctx) === projectFile.project.uuid) {
     return projectFile
   }
@@ -172,8 +178,10 @@ export async function resolveProject(
   ctx: HttpContext,
   projectUuid: string
 ): Promise<Project | null> {
+  // A project cancelled by its customer (every file removed, see
+  // instant_quote_file_service.ts) is no longer reachable by grant or account.
   if (readGrant(ctx) === projectUuid) {
-    return Project.findBy('uuid', projectUuid)
+    return Project.query().where('uuid', projectUuid).whereNot('status', 'cancelled').first()
   }
 
   const user = ctx.auth.user
@@ -186,5 +194,9 @@ export async function resolveProject(
     return null
   }
 
-  return Project.query().where('uuid', projectUuid).where('customerId', customer.id).first()
+  return Project.query()
+    .where('uuid', projectUuid)
+    .where('customerId', customer.id)
+    .whereNot('status', 'cancelled')
+    .first()
 }

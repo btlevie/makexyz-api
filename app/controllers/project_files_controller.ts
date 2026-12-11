@@ -20,15 +20,19 @@ import env from '#start/env'
 import AuditEvent from '#models/audit_event'
 import ProjectFile from '#models/project_file'
 import { enqueueSlicingJob } from '#services/sqs_service'
+import { previewKeyFor } from '#services/project_file_preview'
 import {
   isStaff,
   issueGrant,
   resolveProject,
+  resolveProjectAsStaffOrOwner,
   resolveProjectFile,
 } from '#services/project_grant_service'
 import { autoQuoteProjectIfReady } from '#services/auto_quote_service'
 import { findTechnologyLock } from '#services/technology_lock_service'
 import { checkInstantQuoteFileName } from '#services/file_name_moderation_service'
+import { removeInstantQuoteFile } from '#services/instant_quote_file_service'
+import { fillMissingExtnames } from '#services/upload_extname_service'
 import {
   PayoutRateMissingError,
   recalculatePendingPayoutsForProjectFile,
@@ -49,6 +53,8 @@ import {
 const MANUAL_FILE_ERROR =
   "This is a manufacturer's custom project - its files are managed in the conversation"
 
+const PREVIEW_LINK_SECONDS = 600
+
 export default class ProjectFilesController {
   /**
    * The public instant-quote entry point: upload models, get a price, no account
@@ -63,6 +69,7 @@ export default class ProjectFilesController {
    */
   async storeInstantQuoteFiles(ctx: HttpContext) {
     const { auth, request, response, serialize } = ctx
+    fillMissingExtnames(request)
     const {
       files,
       projectUuid,
@@ -220,6 +227,9 @@ export default class ProjectFilesController {
         projectFile.modelMaterialGrams = null
         projectFile.printTimeEstimatedSeconds = null
         projectFile.surfaceAreaMm2 = null
+        projectFile.failureReason = null
+        projectFile.failureDetail = null
+        projectFile.exceedsBuildVolume = false
 
         projectFile.technology = technology
         projectFile.materialId = material.id
@@ -422,6 +432,45 @@ export default class ProjectFilesController {
   }
 
   /**
+   * Removes a part from an instant quote before checkout. Public, same
+   * grant/customer/staff authorization as the other file endpoints.
+   *
+   * The quote is repriced without the part straight away (a new revision), or
+   * retired when nothing priceable is left. Removing the last file cancels the
+   * project, which makes its grant stop working; the response says so, so the
+   * client can forget the project. See instant_quote_file_service.ts.
+   *
+   * Locked once money is committed, by the same rule as technology and
+   * material changes (findTechnologyLock): an accepted quote or a started
+   * checkout can't lose a part. Staff may override that like the other locks,
+   * except once production has started.
+   */
+  async destroy(ctx: HttpContext) {
+    const { auth, params, response, serialize } = ctx
+
+    const projectFile = await resolveProjectFile(ctx, params.uuid)
+    if (!projectFile) {
+      return response.notFound({ error: 'Project file not found' })
+    }
+    if (projectFile.project.source === 'manual') {
+      return response.conflict({ error: MANUAL_FILE_ERROR })
+    }
+
+    const lock = await findTechnologyLock(projectFile)
+    if (lock && !(lock.overridable && (await isStaff(ctx)))) {
+      return response.conflict({
+        error: `This part can no longer be removed because ${lock.description}`,
+      })
+    }
+
+    const result = await removeInstantQuoteFile(projectFile, auth.user?.id ?? null)
+    return await serialize({
+      removedFileUuid: projectFile.uuid,
+      projectCancelled: result.projectCancelled,
+    })
+  }
+
+  /**
    * Switches a project file's color. No lock check, unlike technology/material -
    * color doesn't affect grams, density, or price, so there's no
    * financial-commitment reason to freeze it once a quote exists or checkout
@@ -464,6 +513,49 @@ export default class ProjectFilesController {
    * current status/progress with a plain GET - transmit doesn't buffer missed
    * events, so the live stream alone can't answer "what's the state right now".
    */
+  /**
+   * Every part on a project, oldest first - how the quote page finds its parts
+   * on any device, including from an emailed quote link. Same access as the
+   * quote routes (grant, owning customer, or staff).
+   */
+  async index(ctx: HttpContext) {
+    const { params, response, serialize } = ctx
+    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    if (!project) {
+      return response.notFound({ error: 'Project not found' })
+    }
+    const files = await ProjectFile.query()
+      .where('projectId', project.id)
+      .preload('material')
+      .preload('color')
+      .orderBy('id')
+    return await serialize(ProjectFileTransformer.transform(files))
+  }
+
+  /**
+   * A short-lived signed link to the part's mesh as STL, for the quote page's
+   * 3D viewer: the slicer's converted copy, or the original when it was
+   * uploaded as STL. The browser asks for a fresh link each time it downloads,
+   * so expiry never breaks a preview. Same access as `show`.
+   */
+  async preview(ctx: HttpContext) {
+    const { params, response, serialize } = ctx
+    const projectFile = await resolveProjectFile(ctx, params.uuid)
+    if (!projectFile) {
+      return response.notFound({ error: 'Project file not found' })
+    }
+    const key = previewKeyFor(projectFile)
+    if (!key) {
+      return response.notFound({ error: 'No preview for this file' })
+    }
+    const url = await drive.use('s3').getSignedUrl(key, {
+      expiresIn: '10m',
+      contentType: 'model/stl',
+      contentDisposition: 'inline',
+    })
+    return await serialize({ url, expiresInSeconds: PREVIEW_LINK_SECONDS })
+  }
+
   async show(ctx: HttpContext) {
     const { params, response, serialize } = ctx
     const projectFile = await resolveProjectFile(ctx, params.uuid)
@@ -525,7 +617,10 @@ export default class ProjectFilesController {
       // SLS has no G-code at all (no toolpath was ever generated) but does need
       // surfaceAreaMm2, which no other technology reports - see mesh_geometry.py
       // in the prusa-slicer repo.
-      const requiresGcode = projectFile.technology !== 'sls'
+      // A part too big for the printer is measured but never sliced, so it
+      // comes without G-code too.
+      const exceedsBuildVolume = payload.exceedsBuildVolume === true
+      const requiresGcode = projectFile.technology !== 'sls' && !exceedsBuildVolume
       const requiresSurfaceArea = projectFile.technology === 'sls'
 
       if (
@@ -540,6 +635,10 @@ export default class ProjectFilesController {
       }
       if (payload.gcodeStorageKey !== undefined) {
         projectFile.gcodeStorageKey = payload.gcodeStorageKey
+      }
+      // Absent on a re-slice: the stored key stays (the mesh hasn't changed).
+      if (payload.previewStorageKey !== undefined) {
+        projectFile.previewStorageKey = payload.previewStorageKey
       }
       projectFile.volume = payload.volume
       projectFile.x = payload.x
@@ -563,6 +662,10 @@ export default class ProjectFilesController {
       if (payload.printTimeEstimatedSeconds !== undefined) {
         projectFile.printTimeEstimatedSeconds = payload.printTimeEstimatedSeconds
       }
+      projectFile.exceedsBuildVolume = exceedsBuildVolume
+      // A retry that succeeded replaces an earlier failure.
+      projectFile.failureReason = null
+      projectFile.failureDetail = null
       projectFile.status = 'completed'
 
       if (payload.variants && payload.variants.length > 0) {
@@ -594,6 +697,10 @@ export default class ProjectFilesController {
         'Slicing failed for project file'
       )
       projectFile.status = 'failed'
+      // The code picks the customer's message; the raw text is for staff only.
+      projectFile.failureReason = payload.reason ?? null
+      projectFile.failureDetail = payload.error
+      projectFile.exceedsBuildVolume = false
       await projectFile.save()
     }
 

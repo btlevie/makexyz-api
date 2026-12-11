@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon'
 import string from '@adonisjs/core/helpers/string'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
@@ -412,6 +413,35 @@ test.group('Quotes | configure', (group) => {
     const configuredQuote = await Quote.findByOrFail('uuid', data.uuid)
     assert.equal(configuredQuote.addressId, saved.id)
     assert.lengthOf(await Address.query().where('customerId', customer!.id), 1)
+  })
+
+  test('refuses an archived saved address', async ({ client }) => {
+    await seedProductionTimeConfig()
+    await seedServiceableCountry()
+    const { project, quote, grant, customer } = await createQuoteWithItem()
+    const archived = await Address.create({
+      uuid: string.uuid(),
+      ownerType: 'customer',
+      customerId: customer!.id,
+      recipientName: 'Old Place',
+      line1: '1 Gone Way',
+      city: 'Formerly',
+      postalCode: '00000',
+      country: 'US',
+      archivedAt: DateTime.now(),
+    })
+
+    const response = await client
+      .patch(`/v1/projects/${project.uuid}/quotes/${quote.uuid}/configure`)
+      .header('x-project-grant', grant)
+      .json({
+        destinationCountry: 'US',
+        shippingMethod: 'free',
+        productionTimeBusinessDays: 5,
+        addressUuid: archived.uuid,
+      })
+
+    response.assertStatus(422)
   })
 
   test('refuses an addressUuid belonging to a different customer', async ({ client }) => {

@@ -14,6 +14,7 @@
 import string from '@adonisjs/core/helpers/string'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 import Address from '#models/address'
 import CheckoutSession from '#models/checkout_session'
@@ -26,6 +27,7 @@ import {
   type AuthorizeResult,
   type PaymentProviderName,
 } from '#services/payment_gateway_service'
+import { generateOrderNumber } from '#services/order_number_service'
 import { getTaxCalculator } from '#services/tax_calculator_service'
 import { routeNewOrder } from '#services/order_routing_service'
 import Conversation from '#models/conversation'
@@ -35,6 +37,7 @@ import Vendor from '#models/vendor'
 import { computeManualPayoutBreakdown } from '#services/payout_calculation_service'
 import { createPayoutForAcceptedOrder } from '#services/vendor_payout_service'
 import { postSystemMessage } from '#services/message_service'
+import { isLatestInLineage } from '#services/quote_generation_service'
 
 /**
  * How long a checkout session waits for a vendor to accept before releasing
@@ -77,6 +80,161 @@ export function isPayable(quote: Pick<Quote, 'vendorId' | 'status'>): boolean {
 
 /** The manual quote changed (superseded, expired, declined) between checkout and authorization. */
 class ManualQuoteNoLongerOpenError extends Error {}
+
+/** Order statuses that mean nothing was committed - they don't stop a quote reopening. */
+const UNCOMMITTED_ORDER_STATUSES: Order['status'][] = ['cancelled', 'refunded', 'rejected']
+
+/** The quote can't go back to draft (manual quote, stale revision, wrong status). */
+export class QuoteNotReopenableError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'QuoteNotReopenableError'
+  }
+}
+
+/** Payment is authorized (or still settling at the provider) - the quote is final. */
+export class PaymentAlreadyAuthorizedError extends Error {
+  constructor(message = 'Payment has already been authorized for this order') {
+    super(message)
+    this.name = 'PaymentAlreadyAuthorizedError'
+  }
+}
+
+/**
+ * Takes back "Continue to payment": an accepted instant quote that nobody has
+ * paid for yet becomes editable again, as a new `draft` revision in the same
+ * lineage carrying everything the accepted one had (lines, address, shipping,
+ * lead time, tax). The accepted revision is retired as `rejected` /
+ * `superseded` (pointing at the new draft), so it no longer locks the parts
+ * and can't be paid.
+ *
+ * Accepting is the customer's intent to pay; the commitment is the payment
+ * authorization. So reopening is refused once the project has an Order (an
+ * authorized hold), and a pay attempt still waiting on 3D Secure - no money
+ * held - is abandoned at the provider and its session failed first. If the
+ * provider won't cancel it (it may be completing right now), reopening is
+ * refused rather than risk an authorization nobody can see.
+ *
+ * Returns a `draft` quote unchanged, so repeating the call is harmless.
+ */
+export async function reopenQuote(project: Project, quote: Quote): Promise<Quote> {
+  if (isManualQuote(quote)) {
+    throw new QuoteNotReopenableError('A custom quote from a manufacturer can’t be reopened')
+  }
+  if (quote.status === 'draft') {
+    return quote
+  }
+  if (quote.status !== 'accepted') {
+    throw new QuoteNotReopenableError(
+      `Quote ${quote.uuid} is ${quote.status} and can’t be reopened`
+    )
+  }
+  if (!(await isLatestInLineage(quote))) {
+    throw new QuoteNotReopenableError(
+      `Quote ${quote.uuid} (revision ${quote.revision}) is no longer the latest revision for this project`
+    )
+  }
+  await assertNoCommittedOrder(project)
+
+  const sessions = await CheckoutSession.query()
+    .where('quoteId', quote.id)
+    .where('status', 'active')
+  for (const session of sessions) {
+    const payments = await Payment.query().where('checkoutSessionId', session.id)
+    if (
+      payments.some((payment) => payment.status === 'authorized' || payment.status === 'captured')
+    ) {
+      throw new PaymentAlreadyAuthorizedError()
+    }
+    const pending = payments.find((payment) => payment.status === 'pending') ?? null
+    if (pending) {
+      try {
+        await getPaymentGateway(pending.provider as PaymentProviderName).cancel(
+          pending.transactionId!
+        )
+      } catch (error) {
+        logger.warn(
+          { quoteUuid: quote.uuid, error: String(error) },
+          'Could not cancel a pending payment while reopening a quote'
+        )
+        throw new PaymentAlreadyAuthorizedError(
+          'Your payment is still being processed. Wait a moment, then try again.'
+        )
+      }
+    }
+    await failAttempt(session, pending)
+  }
+
+  // Loaded before the transaction: queries outside it would wait on its connection.
+  await quote.load('items')
+
+  return db.transaction(async (trx) => {
+    await Project.query({ client: trx }).where('id', project.id).forUpdate().first()
+    // Re-checked under the lock: pay may have finished in between.
+    await assertNoCommittedOrder(project, trx)
+
+    const reopened = await Quote.create(
+      {
+        uuid: string.uuid(),
+        projectId: project.id,
+        createdById: quote.createdById,
+        originQuoteId: quote.originQuoteId ?? quote.id,
+        revision: quote.revision + 1,
+        subtotal: quote.subtotal,
+        tax: quote.tax,
+        total: quote.total,
+        status: 'draft',
+        reviewReason: null,
+        generatedBy: quote.generatedBy,
+        destinationCountry: quote.destinationCountry,
+        shippingMethod: quote.shippingMethod,
+        shippingFeeAmount: quote.shippingFeeAmount,
+        productionTimeBusinessDays: quote.productionTimeBusinessDays,
+        productionTimeFeeAmount: quote.productionTimeFeeAmount,
+        stripeTaxCalculationId: quote.stripeTaxCalculationId,
+        addressId: quote.addressId ?? null,
+      },
+      { client: trx }
+    )
+    await reopened.related('items').createMany(
+      quote.items.map((item) => ({
+        projectFileId: item.projectFileId,
+        itemType: item.itemType,
+        description: item.description,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        total: item.total,
+        pricingConfigId: item.pricingConfigId,
+        pricingSnapshot: item.pricingSnapshot,
+      }))
+    )
+
+    // The accepted revision is no longer the offer: retire it the way a
+    // replaced manual quote is retired, so nothing treats it as live -
+    // findTechnologyLock would otherwise still see an accepted quote holding
+    // every part, and pay could still find it.
+    quote.useTransaction(trx)
+    quote.merge({
+      status: 'rejected',
+      rejectionReason: 'superseded',
+      rejectedAt: DateTime.now(),
+      supersededByQuoteId: reopened.id,
+    })
+    await quote.save()
+
+    return reopened
+  })
+}
+
+async function assertNoCommittedOrder(project: Project, trx?: TransactionClientContract) {
+  const order = await Order.query(trx ? { client: trx } : {})
+    .where('projectId', project.id)
+    .whereNotIn('status', UNCOMMITTED_ORDER_STATUSES)
+    .first()
+  if (order) {
+    throw new PaymentAlreadyAuthorizedError()
+  }
+}
 
 /**
  * Finds or creates the active checkout session for a quote - idempotent, so a
@@ -310,7 +468,7 @@ async function finalizeAuthorization(
           quoteId: quote.id,
           customerId: checkoutSession.customerId,
           projectId: checkoutSession.projectId,
-          orderNumber: `ORD-${string.generateRandom(10).toUpperCase()}`,
+          orderNumber: await generateOrderNumber(trx),
           subtotal: quote.subtotal,
           tax: quote.tax,
           total: quote.total,
@@ -422,7 +580,7 @@ async function finalizeManualAuthorization(
         customerId: checkoutSession.customerId,
         projectId: checkoutSession.projectId,
         vendorId: vendor.id,
-        orderNumber: `ORD-${string.generateRandom(10).toUpperCase()}`,
+        orderNumber: await generateOrderNumber(trx),
         subtotal: quote.subtotal,
         tax: quote.tax,
         total: quote.total,

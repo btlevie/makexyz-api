@@ -1,9 +1,9 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
-import InstantQuoteFileTransformer from '#transformers/instant_quote_file_transformer'
 import { captureProjectEmailValidator } from '#validators/project'
 import { resolveProject } from '#services/project_grant_service'
 import { attachLeadCustomer } from '#services/lead_customer_service'
+import { sendQuoteEmail } from '#services/quote_email_service'
 
 export default class ProjectsController {
   /**
@@ -18,8 +18,9 @@ export default class ProjectsController {
    * Creates a Customer with no user account (`user_id` stays null) - see
    * lead_customer_service.ts.
    *
-   * Note: this records the address, it does not send anything - there is no
-   * mail infrastructure in the app yet.
+   * Then emails the quote to that address, with a link that opens it on any
+   * device for 30 days (quote_email_service.ts). Capped at 5 sends per
+   * project per day (quoteEmailThrottle). Returns `{ sentTo }`.
    */
   async captureEmail(ctx: HttpContext) {
     const { params, request, response, serialize } = ctx
@@ -45,6 +46,18 @@ export default class ProjectsController {
       )
     }
 
-    return await serialize(InstantQuoteFileTransformer.transform(project))
+    try {
+      await sendQuoteEmail(project, email, 'copy')
+    } catch (error) {
+      logger.error(
+        { projectUuid: project.uuid, error: String(error) },
+        'Failed to send a quote email'
+      )
+      return response.serviceUnavailable({
+        error: "We couldn't send the email just now. Please try again in a minute.",
+      })
+    }
+
+    return await serialize({ sentTo: email })
   }
 }

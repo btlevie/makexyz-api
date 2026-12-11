@@ -5,6 +5,8 @@
 
 export const controllers = {
   AccessTokens: () => import('#controllers/access_tokens_controller'),
+  AccountOrders: () => import('#controllers/account_orders_controller'),
+  AccountQuotes: () => import('#controllers/account_quotes_controller'),
   Addresses: () => import('#controllers/addresses_controller'),
   AdminAttachments: () => import('#controllers/admin_attachments_controller'),
   AdminConversations: () => import('#controllers/admin_conversations_controller'),

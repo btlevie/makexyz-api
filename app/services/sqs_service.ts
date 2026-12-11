@@ -3,6 +3,18 @@ import logger from '@adonisjs/core/services/logger'
 import env from '#start/env'
 import type ProjectFile from '#models/project_file'
 
+/**
+ * Whether the slicer should save an STL copy for the quote page's 3D viewer:
+ * only on the first slice of a non-STL upload. A re-slice (technology change)
+ * finds the key already stored and asks for nothing, so S3 is written once per
+ * upload. An .stl original is its own preview.
+ */
+export function needsPreview(projectFile: ProjectFile): boolean {
+  return (
+    !projectFile.previewStorageKey && !projectFile.fileStorageKey.toLowerCase().endsWith('.stl')
+  )
+}
+
 const client = new SQSClient({ region: env.get('AWS_REGION') })
 
 /**
@@ -31,6 +43,7 @@ export async function enqueueSlicingJob(
         projectFileUuid: projectFile.uuid,
         fileStorageKey: projectFile.fileStorageKey,
         technology,
+        needsPreview: needsPreview(projectFile),
         // SLA jobs don't have a material - omit the key entirely rather than
         // sending material: undefined (which JSON.stringify would drop anyway,
         // but being explicit here documents the intent).

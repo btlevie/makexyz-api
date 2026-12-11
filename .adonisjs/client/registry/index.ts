@@ -60,6 +60,24 @@ const routes = {
     tokens: [{"old":"/v1/account/profile","type":0,"val":"v1","end":""},{"old":"/v1/account/profile","type":0,"val":"account","end":""},{"old":"/v1/account/profile","type":0,"val":"profile","end":""}],
     types: placeholder as Registry['profile.profile.show']['types'],
   },
+  'profile.profile.update': {
+    methods: ["PATCH"],
+    pattern: '/v1/account/profile',
+    tokens: [{"old":"/v1/account/profile","type":0,"val":"v1","end":""},{"old":"/v1/account/profile","type":0,"val":"account","end":""},{"old":"/v1/account/profile","type":0,"val":"profile","end":""}],
+    types: placeholder as Registry['profile.profile.update']['types'],
+  },
+  'profile.account_quotes.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/account/quotes',
+    tokens: [{"old":"/v1/account/quotes","type":0,"val":"v1","end":""},{"old":"/v1/account/quotes","type":0,"val":"account","end":""},{"old":"/v1/account/quotes","type":0,"val":"quotes","end":""}],
+    types: placeholder as Registry['profile.account_quotes.index']['types'],
+  },
+  'profile.account_orders.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/account/orders',
+    tokens: [{"old":"/v1/account/orders","type":0,"val":"v1","end":""},{"old":"/v1/account/orders","type":0,"val":"account","end":""},{"old":"/v1/account/orders","type":0,"val":"orders","end":""}],
+    types: placeholder as Registry['profile.account_orders.index']['types'],
+  },
   'profile.access_tokens.destroy': {
     methods: ["POST"],
     pattern: '/v1/account/logout',
@@ -162,6 +180,24 @@ const routes = {
     tokens: [{"old":"/v1/projects/files/:uuid","type":0,"val":"v1","end":""},{"old":"/v1/projects/files/:uuid","type":0,"val":"projects","end":""},{"old":"/v1/projects/files/:uuid","type":0,"val":"files","end":""},{"old":"/v1/projects/files/:uuid","type":1,"val":"uuid","end":""}],
     types: placeholder as Registry['projects.project_files.show']['types'],
   },
+  'projects.project_files.preview': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/projects/files/:uuid/preview',
+    tokens: [{"old":"/v1/projects/files/:uuid/preview","type":0,"val":"v1","end":""},{"old":"/v1/projects/files/:uuid/preview","type":0,"val":"projects","end":""},{"old":"/v1/projects/files/:uuid/preview","type":0,"val":"files","end":""},{"old":"/v1/projects/files/:uuid/preview","type":1,"val":"uuid","end":""},{"old":"/v1/projects/files/:uuid/preview","type":0,"val":"preview","end":""}],
+    types: placeholder as Registry['projects.project_files.preview']['types'],
+  },
+  'projects.project_files.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/projects/:projectUuid/files',
+    tokens: [{"old":"/v1/projects/:projectUuid/files","type":0,"val":"v1","end":""},{"old":"/v1/projects/:projectUuid/files","type":0,"val":"projects","end":""},{"old":"/v1/projects/:projectUuid/files","type":1,"val":"projectUuid","end":""},{"old":"/v1/projects/:projectUuid/files","type":0,"val":"files","end":""}],
+    types: placeholder as Registry['projects.project_files.index']['types'],
+  },
+  'projects.project_files.destroy': {
+    methods: ["DELETE"],
+    pattern: '/v1/projects/files/:uuid',
+    tokens: [{"old":"/v1/projects/files/:uuid","type":0,"val":"v1","end":""},{"old":"/v1/projects/files/:uuid","type":0,"val":"projects","end":""},{"old":"/v1/projects/files/:uuid","type":0,"val":"files","end":""},{"old":"/v1/projects/files/:uuid","type":1,"val":"uuid","end":""}],
+    types: placeholder as Registry['projects.project_files.destroy']['types'],
+  },
   'projects.quotes.store': {
     methods: ["POST"],
     pattern: '/v1/projects/:projectUuid/quotes',
@@ -209,6 +245,18 @@ const routes = {
     pattern: '/v1/projects/:projectUuid/quotes/:uuid/accept',
     tokens: [{"old":"/v1/projects/:projectUuid/quotes/:uuid/accept","type":0,"val":"v1","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/accept","type":0,"val":"projects","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/accept","type":1,"val":"projectUuid","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/accept","type":0,"val":"quotes","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/accept","type":1,"val":"uuid","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/accept","type":0,"val":"accept","end":""}],
     types: placeholder as Registry['projects.quotes.accept']['types'],
+  },
+  'projects.quotes.reopen': {
+    methods: ["PATCH"],
+    pattern: '/v1/projects/:projectUuid/quotes/:uuid/reopen',
+    tokens: [{"old":"/v1/projects/:projectUuid/quotes/:uuid/reopen","type":0,"val":"v1","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/reopen","type":0,"val":"projects","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/reopen","type":1,"val":"projectUuid","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/reopen","type":0,"val":"quotes","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/reopen","type":1,"val":"uuid","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/reopen","type":0,"val":"reopen","end":""}],
+    types: placeholder as Registry['projects.quotes.reopen']['types'],
+  },
+  'projects.quotes.submit_review': {
+    methods: ["POST"],
+    pattern: '/v1/projects/:projectUuid/quotes/:uuid/submit-review',
+    tokens: [{"old":"/v1/projects/:projectUuid/quotes/:uuid/submit-review","type":0,"val":"v1","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/submit-review","type":0,"val":"projects","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/submit-review","type":1,"val":"projectUuid","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/submit-review","type":0,"val":"quotes","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/submit-review","type":1,"val":"uuid","end":""},{"old":"/v1/projects/:projectUuid/quotes/:uuid/submit-review","type":0,"val":"submit-review","end":""}],
+    types: placeholder as Registry['projects.quotes.submit_review']['types'],
   },
   'projects.checkout_sessions.pay': {
     methods: ["POST"],
@@ -335,6 +383,12 @@ const routes = {
     pattern: '/v1/vendors/:slug/similar',
     tokens: [{"old":"/v1/vendors/:slug/similar","type":0,"val":"v1","end":""},{"old":"/v1/vendors/:slug/similar","type":0,"val":"vendors","end":""},{"old":"/v1/vendors/:slug/similar","type":1,"val":"slug","end":""},{"old":"/v1/vendors/:slug/similar","type":0,"val":"similar","end":""}],
     types: placeholder as Registry['vendors.similar']['types'],
+  },
+  'orders.show_by_number': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/orders/:orderNumber',
+    tokens: [{"old":"/v1/orders/:orderNumber","type":0,"val":"v1","end":""},{"old":"/v1/orders/:orderNumber","type":0,"val":"orders","end":""},{"old":"/v1/orders/:orderNumber","type":1,"val":"orderNumber","end":""}],
+    types: placeholder as Registry['orders.show_by_number']['types'],
   },
   'ratings.guest': {
     methods: ["POST"],
@@ -719,6 +773,12 @@ const routes = {
     pattern: '/v1/admin/quotes/:uuid/split',
     tokens: [{"old":"/v1/admin/quotes/:uuid/split","type":0,"val":"v1","end":""},{"old":"/v1/admin/quotes/:uuid/split","type":0,"val":"admin","end":""},{"old":"/v1/admin/quotes/:uuid/split","type":0,"val":"quotes","end":""},{"old":"/v1/admin/quotes/:uuid/split","type":1,"val":"uuid","end":""},{"old":"/v1/admin/quotes/:uuid/split","type":0,"val":"split","end":""}],
     types: placeholder as Registry['admin.admin_quotes.split']['types'],
+  },
+  'admin.admin_quotes.price': {
+    methods: ["POST"],
+    pattern: '/v1/admin/quotes/:uuid/price',
+    tokens: [{"old":"/v1/admin/quotes/:uuid/price","type":0,"val":"v1","end":""},{"old":"/v1/admin/quotes/:uuid/price","type":0,"val":"admin","end":""},{"old":"/v1/admin/quotes/:uuid/price","type":0,"val":"quotes","end":""},{"old":"/v1/admin/quotes/:uuid/price","type":1,"val":"uuid","end":""},{"old":"/v1/admin/quotes/:uuid/price","type":0,"val":"price","end":""}],
+    types: placeholder as Registry['admin.admin_quotes.price']['types'],
   },
   'admin.admin_vendor_payouts.index': {
     methods: ["GET","HEAD"],

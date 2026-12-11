@@ -1,5 +1,6 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import type ProjectFile from '#models/project_file'
+import { previewKeyFor } from '#services/project_file_preview'
 
 export default class ProjectFileTransformer extends BaseTransformer<ProjectFile> {
   async toObject() {
@@ -10,6 +11,14 @@ export default class ProjectFileTransformer extends BaseTransformer<ProjectFile>
       size: this.resource.fileSize,
       technology: this.resource.technology,
       status: this.resource.status,
+      // Why slicing failed, as a code (null unless failed, or for failures
+      // from before the slicer sent codes). The raw error, failureDetail, is
+      // never sent: it can hold slicer output and internal paths.
+      failureReason: this.resource.failureReason,
+      // Too big for the printer: measured, unpriced, and sent to review.
+      exceedsBuildVolume: this.resource.exceedsBuildVolume,
+      // Whether GET files/:uuid/preview has a mesh to link to (the 3D viewer).
+      hasPreview: previewKeyFor(this.resource) !== null,
       // Last-known progress from the slicer's best-effort progress callback -
       // both null until the first progress event arrives. Lets a client that
       // reconnects mid-slice (transmit doesn't buffer missed events) recover

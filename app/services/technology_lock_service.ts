@@ -43,9 +43,7 @@ export type TechnologyLock = {
   overridable: boolean
 }
 
-export async function findTechnologyLock(
-  projectFile: ProjectFile
-): Promise<TechnologyLock | null> {
+export async function findTechnologyLock(projectFile: ProjectFile): Promise<TechnologyLock | null> {
   // Project-level, and checked first, on purpose: once production has
   // started nothing - not even staff - should be able to swap the part out
   // from under it. Payment is not the right line to draw with instant
@@ -93,7 +91,12 @@ export async function findTechnologyLock(
   if (quote) {
     return {
       reason: 'quote_presented',
-      description: `it is on quote ${quote.uuid} (${quote.status})`,
+      // An accepted instant quote is the customer's own "Continue to payment",
+      // which they can take back (checkout_service#reopenQuote) - say so.
+      description:
+        quote.status === 'accepted' && quote.vendorId === null
+          ? 'checkout is in progress. Choose “Make changes” to edit your quote first'
+          : `it is on quote ${quote.uuid} (${quote.status})`,
       overridable: true,
     }
   }

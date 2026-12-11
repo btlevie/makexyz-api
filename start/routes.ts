@@ -13,7 +13,11 @@ import transmit from '@adonisjs/transmit/services/main'
 import { controllers } from '#generated/controllers'
 import {
   attachmentThrottle,
+  checkoutThrottle,
   emailVerificationThrottle,
+  instantQuoteEditThrottle,
+  quoteEmailThrottle,
+  instantQuoteResliceThrottle,
   instantQuoteThrottle,
   landingVisitThrottle,
   linkThrottle,
@@ -53,6 +57,11 @@ router
     router
       .group(() => {
         router.get('profile', [controllers.Profile, 'show'])
+        router.patch('profile', [controllers.Profile, 'update'])
+
+        // The signed-in customer's dashboard lists (quote-centric: no projects).
+        router.get('quotes', [controllers.AccountQuotes, 'index'])
+        router.get('orders', [controllers.AccountOrders, 'index'])
         router.post('logout', [controllers.AccessTokens, 'destroy'])
 
         // The customer's own saved-address book (personal/business/etc,
@@ -102,18 +111,17 @@ router
         // slicing job, so each call costs a Lambda invocation.
         router
           .patch('files/:uuid/technology', [controllers.ProjectFiles, 'updateTechnology'])
-          .use(instantQuoteThrottle)
+          .use(instantQuoteResliceThrottle)
         // Public, same authorization as technology - no re-slice, so no extra
-        // Lambda cost, but still throttled for consistency with the other
-        // project-file mutation endpoints.
+        // Lambda cost, so it takes the looser edit limit, not the re-slice one.
         router
           .patch('files/:uuid/material', [controllers.ProjectFiles, 'updateMaterial'])
-          .use(instantQuoteThrottle)
+          .use(instantQuoteEditThrottle)
         // Public, no pricing-lock check - color doesn't affect grams or price,
         // so it stays changeable any time before the order is placed.
         router
           .patch('files/:uuid/color', [controllers.ProjectFiles, 'updateColor'])
-          .use(instantQuoteThrottle)
+          .use(instantQuoteEditThrottle)
         router
           .patch('files/:uuid/slicing-result', [controllers.ProjectFiles, 'updateSlicingResult'])
           .use(middleware.slicerCallbackAuth())
@@ -131,6 +139,21 @@ router
         // unlike the mutation endpoints above, a read here costs no S3 write
         // or Lambda invocation.
         router.get('files/:uuid', [controllers.ProjectFiles, 'show'])
+        // Public, same access as show: a signed link to the part's STL for the
+        // quote page's 3D viewer. Throttled - each call signs a fresh link.
+        router
+          .get('files/:uuid/preview', [controllers.ProjectFiles, 'preview'])
+          .use(instantQuoteEditThrottle)
+        // Public, same access as the quote routes: every part on the project,
+        // so the quote page can rebuild itself on any device (e.g. from an
+        // emailed quote link). A read - not throttled.
+        router.get(':projectUuid/files', [controllers.ProjectFiles, 'index'])
+        // Public, same authorization as the file endpoints above: removes a part
+        // from an instant quote and reprices without it (cancels the project
+        // when it was the last file). Throttled like the other mutations.
+        router
+          .delete('files/:uuid', [controllers.ProjectFiles, 'destroy'])
+          .use(instantQuoteEditThrottle)
         router.post(':projectUuid/quotes', [controllers.Quotes, 'store']).use(middleware.auth())
         // Public, same grant/customer/staff authorization as the other quote
         // endpoints - lets a customer/frontend discover every quote lineage
@@ -159,22 +182,32 @@ router
         // Throttled since it calls out to the tax calculator.
         router
           .patch(':projectUuid/quotes/:uuid/configure', [controllers.Quotes, 'configure'])
-          .use(instantQuoteThrottle)
+          .use(instantQuoteEditThrottle)
         // Public, same access as configure. Throttled since it reprices lines
         // and, on a configured quote, calls out to the tax calculator.
         router
           .patch(':projectUuid/quotes/:uuid/quantities', [controllers.Quotes, 'updateQuantities'])
-          .use(instantQuoteThrottle)
+          .use(instantQuoteEditThrottle)
         router
           .patch(':projectUuid/quotes/:uuid/accept', [controllers.Quotes, 'accept'])
-          .use(instantQuoteThrottle)
+          .use(instantQuoteEditThrottle)
+        // Same access: takes back accept (an editable draft revision again)
+        // until payment is authorized - see checkout_service#reopenQuote.
+        router
+          .patch(':projectUuid/quotes/:uuid/reopen', [controllers.Quotes, 'reopen'])
+          .use(instantQuoteEditThrottle)
+        // Public, same access and throttle as accept: submits the parts that
+        // can't be priced instantly (e.g. SLA/SLS) for staff to price.
+        router
+          .post(':projectUuid/quotes/:uuid/submit-review', [controllers.Quotes, 'submitReview'])
+          .use(instantQuoteEditThrottle)
         // Public, same grant/customer/staff authorization as the quote
         // endpoints above. Checkout in one call: opens the checkout session
         // and authorizes payment. Throttled: it calls out to a payment
         // provider.
         router
           .post(':projectUuid/quotes/:uuid/pay', [controllers.CheckoutSessions, 'pay'])
-          .use(instantQuoteThrottle)
+          .use(checkoutThrottle)
         // Same access, and throttled for the same reason: creates the PayPal
         // order for the quote (server-side, so the browser never sets the
         // amount) for the frontend's PayPal Buttons to approve before pay.
@@ -183,7 +216,7 @@ router
             controllers.CheckoutSessions,
             'paypalOrder',
           ])
-          .use(instantQuoteThrottle)
+          .use(checkoutThrottle)
         // Public, same grant/customer/staff authorization as the other
         // project endpoints - a receipt/status check after checkout. Not
         // throttled: a read costs no S3 write or Lambda invocation.
@@ -192,7 +225,7 @@ router
         // authorized by the project grant, so it is throttled too.
         router
           .post(':projectUuid/email', [controllers.Projects, 'captureEmail'])
-          .use(instantQuoteThrottle)
+          .use([instantQuoteEditThrottle, quoteEmailThrottle])
       })
       .prefix('projects')
       .as('projects')
@@ -266,6 +299,11 @@ router
     // A listed vendor's ratings, and similar vendors (shown after an inquiry).
     router.get('vendors/:slug/ratings', [controllers.VendorRatings, 'index'])
     router.get('vendors/:slug/similar', [controllers.Vendors, 'similar'])
+    // Public, same grant/customer/staff authorization as the project order
+    // route: the customer's order page, addressed by its order number.
+    router
+      .get('orders/:orderNumber', [controllers.Orders, 'showByNumber'])
+      .use(instantQuoteEditThrottle)
     // A guest's star rating from the signed link in a rating-request email -
     // authorized by the signature, checked in the controller.
     router
@@ -434,6 +472,9 @@ router
         router.post('orders/:uuid/refund', [controllers.AdminOrders, 'refund'])
         router.post('orders/:uuid/mark-delivered', [controllers.AdminOrders, 'markDelivered'])
         router.post('quotes/:uuid/split', [controllers.AdminQuotes, 'split'])
+        // Staff price the parts a customer submitted for review, then the
+        // customer is emailed that the quote is ready.
+        router.post('quotes/:uuid/price', [controllers.AdminQuotes, 'price'])
 
         router.get('payouts', [controllers.AdminVendorPayouts, 'index'])
         router.post('payouts/:uuid/release', [controllers.AdminVendorPayouts, 'release'])

@@ -109,6 +109,34 @@ test.group('Projects | instant quote upload', (group) => {
     assert.isTrue(await drive.use('s3').exists(storageKey))
   })
 
+  test('accepts a small binary STL that its first bytes can’t identify', async ({
+    client,
+    assert,
+  }) => {
+    // 80-byte header, a triangle count of 1, one 50-byte triangle: 134 bytes,
+    // well under the 4100 the bodyparser reads before trusting the name.
+    const stl = Buffer.alloc(134)
+    stl.write('MESH-MESH-MESH-MESH', 0, 'ascii')
+    stl.writeUInt32LE(1, 80)
+
+    const response = await client
+      .post('/v1/projects/files')
+      .file('files[0]', stl, { filename: 'tiny-binary.stl', contentType: 'application/octet-stream' })
+
+    response.assertStatus(200)
+    const project = await Project.findByOrFail('uuid', response.body().data.project.uuid)
+    const [file] = await ProjectFile.query().where('projectId', project.id)
+    assert.isTrue(file.fileStorageKey.endsWith('.stl'))
+  })
+
+  test('still rejects a small file whose name isn’t a part format', async ({ client }) => {
+    const response = await client
+      .post('/v1/projects/files')
+      .file('files[0]', Buffer.from('just some notes'), { filename: 'notes.txt', contentType: 'text/plain' })
+
+    response.assertStatus(422)
+  })
+
   test('an authenticated upload attaches to the caller and needs no grant', async ({
     client,
     assert,

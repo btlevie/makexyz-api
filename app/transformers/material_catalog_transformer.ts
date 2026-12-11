@@ -9,6 +9,10 @@ export default class MaterialCatalogTransformer extends BaseTransformer<Material
   async toObject() {
     return {
       technology: this.resource.technology,
+      // Whether the technology has an active pricing configuration. False means
+      // the customer submits its parts for review and staff price them; a part
+      // that still can't be priced when true goes to review the same way.
+      instantPricing: this.resource.instantPricing,
       materials: this.resource.materials.map((material) => ({
         uuid: material.uuid,
         name: material.name,

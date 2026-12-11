@@ -6,6 +6,7 @@ import Customer from '#models/customer'
 import Project from '#models/project'
 import ProjectFile from '#models/project_file'
 import ProjectFileSliceVariant from '#models/project_file_slice_variant'
+import { issueGrant } from '#services/project_grant_service'
 import env from '#start/env'
 
 function sign(payload: Record<string, unknown>) {
@@ -219,6 +220,134 @@ test.group('Projects | slicing result callback', (group) => {
     await projectFile.refresh()
     assert.equal(projectFile.status, 'failed')
     assert.isNull(projectFile.gcodeStorageKey)
+  })
+
+  test('stores the failure reason and the raw error, and shows only the reason', async ({
+    client,
+    assert,
+  }) => {
+    const projectFile = await createPendingProjectFile()
+    const payload = {
+      status: 'failed' as const,
+      error: 'STL conversion failed: /tmp/abc.step: bad header',
+      reason: 'unreadable' as const,
+    }
+
+    const response = await client
+      .patch(`/v1/projects/files/${projectFile.uuid}/slicing-result`)
+      .header('x-slicer-signature', sign(payload))
+      .json(payload)
+    response.assertStatus(200)
+
+    await projectFile.refresh()
+    assert.equal(projectFile.failureReason, 'unreadable')
+    assert.equal(projectFile.failureDetail, payload.error)
+
+    const project = await Project.findOrFail(projectFile.projectId)
+    const shown = await client
+      .get(`/v1/projects/files/${projectFile.uuid}`)
+      .header('x-project-grant', issueGrant(project))
+    shown.assertStatus(200)
+    const body = shown.body().data as Record<string, unknown>
+    assert.equal(body.failureReason, 'unreadable')
+    assert.notProperty(body, 'failureDetail')
+    assert.notInclude(JSON.stringify(shown.body()), 'bad header')
+  })
+
+  test('a failure from a slicer that sends no reason stores none', async ({ client, assert }) => {
+    const projectFile = await createPendingProjectFile()
+    const payload = { status: 'failed' as const, error: 'unsupported geometry' }
+
+    const response = await client
+      .patch(`/v1/projects/files/${projectFile.uuid}/slicing-result`)
+      .header('x-slicer-signature', sign(payload))
+      .json(payload)
+    response.assertStatus(200)
+
+    await projectFile.refresh()
+    assert.isNull(projectFile.failureReason)
+    assert.equal(projectFile.failureDetail, 'unsupported geometry')
+  })
+
+  test('rejects an unknown failure reason', async ({ client, assert }) => {
+    const projectFile = await createPendingProjectFile()
+    const payload = { status: 'failed' as const, error: 'boom', reason: 'gremlins' }
+
+    const response = await client
+      .patch(`/v1/projects/files/${projectFile.uuid}/slicing-result`)
+      .header('x-slicer-signature', sign(payload))
+      // Deliberately not a valid reason.
+      .json(payload as any)
+    response.assertStatus(422)
+
+    await projectFile.refresh()
+    assert.equal(projectFile.status, 'pending')
+  })
+
+  test('a later successful result clears the earlier failure', async ({ client, assert }) => {
+    const projectFile = await createPendingProjectFile()
+    const failed = { status: 'failed' as const, error: 'S3 timeout', reason: 'internal' as const }
+    await client
+      .patch(`/v1/projects/files/${projectFile.uuid}/slicing-result`)
+      .header('x-slicer-signature', sign(failed))
+      .json(failed)
+
+    const completed = {
+      status: 'completed' as const,
+      gcodeStorageKey: 'projects/foo/bar.gcode',
+      volume: 12.5,
+      x: 100,
+      y: 100,
+      z: 100,
+    }
+    const response = await client
+      .patch(`/v1/projects/files/${projectFile.uuid}/slicing-result`)
+      .header('x-slicer-signature', sign(completed))
+      .json(completed)
+    response.assertStatus(200)
+
+    await projectFile.refresh()
+    assert.equal(projectFile.status, 'completed')
+    assert.isNull(projectFile.failureReason)
+    assert.isNull(projectFile.failureDetail)
+  })
+
+  test('accepts a part too big for the printer with no G-code, and flags it', async ({
+    client,
+    assert,
+  }) => {
+    const projectFile = await createPendingProjectFile('fdm')
+    const payload = {
+      status: 'completed' as const,
+      volume: 950,
+      x: 412,
+      y: 180,
+      z: 95,
+      exceedsBuildVolume: true,
+    }
+
+    const response = await client
+      .patch(`/v1/projects/files/${projectFile.uuid}/slicing-result`)
+      .header('x-slicer-signature', sign(payload))
+      .json(payload)
+    response.assertStatus(200)
+
+    await projectFile.refresh()
+    assert.equal(projectFile.status, 'completed')
+    assert.isTrue(projectFile.exceedsBuildVolume)
+    assert.isNull(projectFile.gcodeStorageKey)
+    assert.equal(Number(projectFile.x), 412)
+  })
+
+  test('still requires G-code from an FDM part that fits', async ({ client }) => {
+    const projectFile = await createPendingProjectFile('fdm')
+    const payload = { status: 'completed' as const, volume: 12.5, x: 100, y: 100, z: 100 }
+
+    const response = await client
+      .patch(`/v1/projects/files/${projectFile.uuid}/slicing-result`)
+      .header('x-slicer-signature', sign(payload))
+      .json(payload)
+    response.assertStatus(400)
   })
 
   test('returns 404 for an unknown project file uuid', async ({ client }) => {
