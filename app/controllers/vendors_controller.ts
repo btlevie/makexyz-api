@@ -1,5 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import Customer from '#models/customer'
+import { actingCustomer } from '#services/identity_service'
 import { loadDirectoryData, findListedBySlug } from '#services/vendor_profile_service'
 import {
   searchVendors,
@@ -18,18 +18,17 @@ import { vendorSearchValidator } from '#validators/vendor_directory'
  * search and profiles. Public, so nothing here exposes a vendor's
  * coordinates, street address, legal name or contact details.
  */
+
 export default class VendorsController {
   /**
    * POST /v1/vendors/search - a POST so the searcher's location stays out of
    * URLs, access logs and caches.
    */
   async search(ctx: HttpContext) {
-    const { auth, request, response, serialize } = ctx
+    const { request, response, serialize } = ctx
     const input = (await request.validateUsing(vendorSearchValidator)) as SearchInput
 
-    const user = auth.user
-    const customer =
-      user && user.role === 'customer' ? await Customer.findBy('userId', user.id) : null
+    const customer = await actingCustomer(ctx)
 
     let result
     try {
@@ -76,14 +75,13 @@ export default class VendorsController {
    * service, ranked around this vendor's city; a signed-in customer's
    * existing inquiries are left out.
    */
-  async similar({ auth, params, response, serialize }: HttpContext) {
+  async similar(ctx: HttpContext) {
+    const { params, response, serialize } = ctx
     const vendor = await findListedBySlug(String(params.slug).toLowerCase())
     if (!vendor) {
       return response.notFound({ error: 'Vendor not found' })
     }
-    const user = auth.user
-    const customer =
-      user && user.role === 'customer' ? await Customer.findBy('userId', user.id) : null
+    const customer = await actingCustomer(ctx)
     const cards = await similarVendors(vendor, customer?.id ?? null)
     return await serialize(VendorDirectoryCardTransformer.transform(cards))
   }

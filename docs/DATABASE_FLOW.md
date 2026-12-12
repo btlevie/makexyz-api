@@ -36,20 +36,19 @@ The database is organized to support each stage of this lifecycle while maintain
 
 ## Users
 
-The `users` table stores authentication and authorization information for all system users.
+The `users` table stores authentication for all system users. It has no role column: **what a user is comes from the records they hold** (`app/services/identity_service.ts`):
 
-Users have one of three roles:
+* a **customer** if they have a `customers` row (created at signup, or lazily on first customer action);
+* a **vendor** if they have a `vendors` row;
+* an **admin** if they have an `admins` row with `revoked_at` null. The first admins are seeded; every later one comes through an admin invitation (`invitations.invited_by_id` records who granted it).
 
-* `admin`
-* `customer`
-* `vendor`
+One user can be both a customer and a vendor. A session acts in **one role at a time** (`customer` or `vendor`, stored in the session and switched explicitly), so every request is unambiguous; admin is a record, not a switchable role.
 
-Additional profile information is stored in role-specific tables:
+**Same-party rule.** A user never deals with themselves: no order is ever assigned to (or paid out to) a vendor whose user is the order's customer, and the same goes for manual quotes, ratings and inquiries (`isSameParty`). A guest customer counts as the same party when its email matches the vendor user's email. The only two places `orders.vendor_id` is set (instant-quote acceptance and manual-quote payment) both check it, and any future assignment path must too.
 
-* `customers`
-* `vendors`
+**Suspension** is account-wide: `users.suspended_at` / `suspension_reason` block new buying in the customer role, and the user's vendor record is suspended with it (`account_suspension_service.ts`).
 
-This separation allows role-specific integrations and metadata while keeping authentication centralized.
+Additional profile information is stored in the role-specific tables (`customers`, `vendors`), which allows role-specific integrations and metadata while keeping authentication centralized.
 
 `users.email_verified_at` records that the account holder proved they own their email: through a signed link emailed at signup (resendable), or by accepting an emailed invitation, which counts as proof on its own. Signup itself never checks the address. A verified email is required before a customer can message vendors (see Messaging). See `app/services/email_verification_service.ts`.
 
@@ -475,9 +474,9 @@ The full process (states, checklists, endpoints, frontend routing, edge cases) i
 
 After an order is created, it enters the open order pool.
 
-Open orders are visible to active vendors with approved capabilities for every technology the order needs (see Vendor Onboarding).
+Open orders are visible to active vendors with approved capabilities for every technology the order needs (see Vendor Onboarding), except to the vendor whose own customer account placed the order (see Users, same-party rule).
 
-A vendor may accept an order.
+An eligible vendor may accept an order.
 
 Upon acceptance:
 

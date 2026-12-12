@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'Suspend User'
+method: POST
+url: '{{base_url}}/admin/users/{{user_uuid}}/suspend'
+order: 1000
+description: 'Account-wide suspension: blocks paying, quoting, inquiries and guest claims in the customer role, and suspends the user''s vendor record too if they have one. 409 already suspended.'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "reason": "Policy violation."
+    }

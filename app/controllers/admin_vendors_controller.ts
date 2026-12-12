@@ -24,6 +24,12 @@ import {
   VendorStatusError,
   verifyTaxDocument,
 } from '#services/vendor_onboarding_service'
+import User from '#models/user'
+import {
+  AccountSuspensionError,
+  reinstateUser,
+  suspendUser,
+} from '#services/account_suspension_service'
 
 /** How long an admin's tax-document download link stays valid. */
 const TAX_DOCUMENT_URL_TTL_SECONDS = 5 * 60
@@ -184,12 +190,25 @@ export default class AdminVendorsController {
       return response.notFound({ error: 'Vendor not found' })
     }
     const { reason } = await request.validateUsing(suspendVendorValidator)
+    if (vendor.status !== 'active') {
+      return response.conflict({
+        error: `Only active vendors can be suspended (status: ${vendor.status})`,
+      })
+    }
 
+    // Suspension is account-wide: the vendor's user is suspended too, so they
+    // can't keep buying as a customer (account_suspension_service.ts).
     try {
-      await suspendVendor(vendor, reason, auth.getUserOrFail().id)
+      const user = vendor.userId ? await User.find(vendor.userId) : null
+      if (user && !user.isSuspended) {
+        await suspendUser(user, reason, auth.getUserOrFail().id)
+      } else {
+        await suspendVendor(vendor, reason, auth.getUserOrFail().id)
+      }
     } catch (error) {
       return this.handleError(error, response)
     }
+    await vendor.refresh()
     return await serialize(AdminVendorTransformer.transform(vendor))
   }
 
@@ -203,16 +222,33 @@ export default class AdminVendorsController {
       return response.notFound({ error: 'Vendor not found' })
     }
 
+    if (vendor.status !== 'suspended') {
+      return response.conflict({
+        error: `Only suspended vendors can be reinstated (status: ${vendor.status})`,
+      })
+    }
+
+    // Lifts the account suspension too (account_suspension_service.ts).
     try {
-      await reinstateVendor(vendor, auth.getUserOrFail().id)
+      const user = vendor.userId ? await User.find(vendor.userId) : null
+      if (user?.isSuspended) {
+        await reinstateUser(user, auth.getUserOrFail().id)
+      } else {
+        await reinstateVendor(vendor, auth.getUserOrFail().id)
+      }
     } catch (error) {
       return this.handleError(error, response)
     }
+    await vendor.refresh()
     return await serialize(AdminVendorTransformer.transform(vendor))
   }
 
   private handleError(error: unknown, response: HttpContext['response']) {
-    if (error instanceof VendorStatusError || error instanceof TaxDocumentAlreadyReviewedError) {
+    if (
+      error instanceof VendorStatusError ||
+      error instanceof TaxDocumentAlreadyReviewedError ||
+      error instanceof AccountSuspensionError
+    ) {
       return response.conflict({ error: error.message })
     }
     if (error instanceof CapabilityNotRequestedError || error instanceof TaxDocumentNotFoundError) {

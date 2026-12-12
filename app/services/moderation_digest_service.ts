@@ -9,7 +9,7 @@ import mail from '@adonisjs/mail/services/main'
 import { DateTime } from 'luxon'
 import ModerationDigestNotification from '#mails/moderation_digest_notification'
 import ModerationCase from '#models/moderation_case'
-import User from '#models/user'
+import { activeAdminUsers } from '#services/identity_service'
 
 export async function sendModerationDigest(): Promise<number> {
   const open = await ModerationCase.query().whereNot('status', 'resolved').preload('message')
@@ -36,7 +36,7 @@ export async function sendModerationDigest(): Promise<number> {
     bySource,
   }
 
-  const admins = await User.query().where('role', 'admin')
+  const admins = await activeAdminUsers()
   let sent = 0
   for (const admin of admins) {
     try {

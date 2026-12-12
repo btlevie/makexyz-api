@@ -31,6 +31,7 @@ import ModerationCase from '#models/moderation_case'
 import Vendor from '#models/vendor'
 import { accountAgeDays } from '#services/behavior_signal_service'
 import { recordModerationAction } from '#services/moderation_action_service'
+import { principalsForUser, userIdForPrincipal } from '#services/identity_service'
 
 export type TrustTier = MessagingRiskProfile['trustTier']
 
@@ -81,11 +82,46 @@ export function principalOf(message: Pick<Message, 'senderCustomerId' | 'senderV
  * The tier in force right now. No profile yet means 'new'. A restriction
  * past its expiry no longer applies; an active temporary hold counts as
  * 'restricted' (everything to review) without changing the stored tier.
+ *
+ * Sanctions follow the user, not the record: when the same user also has
+ * the other principal (customer and vendor), an active restriction or
+ * suspension on either applies to both - whichever is stricter. Only
+ * sanctions carry over; trust earned on one side doesn't.
  */
 export async function effectiveTrustTier(principal: RiskPrincipal): Promise<TrustTier> {
   if (!hasPrincipal(principal)) {
     return 'standard'
   }
+  const own = await principalTrustTier(principal)
+  const userId = await userIdForPrincipal(principal)
+  if (!userId) return own
+
+  let tier = own
+  for (const sibling of await principalsForUser(userId)) {
+    if (sameKey(sibling, principal)) continue
+    const other = await principalTrustTier(sibling)
+    if (SANCTION_RANK[other] > SANCTION_RANK[tier]) tier = other
+  }
+  return tier
+}
+
+/** Only sanctions rank - anything else leaves the principal's own tier alone. */
+const SANCTION_RANK: Record<TrustTier, number> = {
+  new: 0,
+  standard: 0,
+  trusted: 0,
+  restricted: 1,
+  suspended: 2,
+}
+
+function sameKey(a: RiskPrincipal, b: RiskPrincipal) {
+  return (
+    (!!a.customerId && a.customerId === b.customerId) || (!!a.vendorId && a.vendorId === b.vendorId)
+  )
+}
+
+/** One principal's own tier in force right now (see effectiveTrustTier). */
+async function principalTrustTier(principal: RiskPrincipal): Promise<TrustTier> {
   const profile = await profileQuery(principal).first()
   if (!profile) {
     return 'new'

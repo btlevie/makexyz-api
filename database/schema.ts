@@ -46,6 +46,23 @@ export class AddressSchema extends BaseModel {
   declare vendorId: number | null
 }
 
+export class AdminSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'revokedAt', 'updatedAt', 'userId', 'uuid'] as const
+  $columns = AdminSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column.dateTime()
+  declare revokedAt: DateTime | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare userId: number
+  @column()
+  declare uuid: string
+}
+
 export class AuditEventSchema extends BaseModel {
   static $columns = ['createdAt', 'entityId', 'entityType', 'eventType', 'id', 'payload', 'updatedAt', 'userId'] as const
   $columns = AuditEventSchema.$columns
@@ -1742,7 +1759,7 @@ export class UrlScanSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['createdAt', 'email', 'emailVerifiedAt', 'fullName', 'id', 'password', 'role', 'updatedAt', 'uuid'] as const
+  static $columns = ['createdAt', 'email', 'emailVerifiedAt', 'fullName', 'id', 'password', 'suspendedAt', 'suspensionReason', 'updatedAt', 'uuid'] as const
   $columns = UserSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -1756,8 +1773,10 @@ export class UserSchema extends BaseModel {
   declare id: number
   @column({ serializeAs: null })
   declare password: string
+  @column.dateTime()
+  declare suspendedAt: DateTime | null
   @column()
-  declare role: 'admin' | 'customer' | 'vendor'
+  declare suspensionReason: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
   @column()

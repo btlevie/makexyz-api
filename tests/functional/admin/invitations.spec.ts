@@ -7,8 +7,8 @@ import User from '#models/user'
 import Vendor from '#models/vendor'
 import { acceptInviteLink, inviteLinkPath, signupAs, expectStatus } from '#tests/helpers/vendors'
 
-async function createUser(email: string, role: 'admin' | 'customer' | 'vendor') {
-  return User.create({ uuid: string.uuid(), email, password: 'password123', role })
+async function createUser(email: string) {
+  return User.create({ uuid: string.uuid(), email, password: 'password123' })
 }
 
 test.group('Admin | invitations', (group) => {
@@ -58,21 +58,38 @@ test.group('Admin | invitations', (group) => {
     assert.notInclude(inviteLinkPath(inviteUrl), 'example.com')
   })
 
-  test('refuses an email that belongs to another role, naming it', async ({ client, assert }) => {
+  test('invites an existing account, saying the vendor record will be attached to it', async ({
+    client,
+    assert,
+  }) => {
     const admin = await signupAs(client, 'admin')
-    await createUser('Customer@Example.com', 'customer')
+    await createUser('Customer@Example.com')
 
     const response = await client
       .post('/v1/admin/invitations')
       .withSession(admin.session)
       .json({ email: 'customer@example.com', role: 'vendor' })
 
+    response.assertStatus(200)
+    assert.isTrue((response.body() as any).data.existingAccount)
+    assert.lengthOf(await Invitation.all(), 1)
+    // Nothing is attached until the account holder accepts.
+    assert.lengthOf(await Vendor.all(), 0)
+  })
+
+  test('refuses an admin invite for an email that is already an admin', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await signupAs(client, 'admin')
+
+    const response = await client
+      .post('/v1/admin/invitations')
+      .withSession(admin.session)
+      .json({ email: admin.user.email, role: 'admin' })
+
     response.assertStatus(409)
-    assert.equal((response.body() as any).existingRole, 'customer')
     assert.lengthOf(await Invitation.all(), 0)
-    // Never converted.
-    const user = await User.findByOrFail('email', 'Customer@Example.com')
-    assert.equal(user.role, 'customer')
   })
 
   test('refuses an email that is already a vendor, pointing at the vendor', async ({
@@ -80,7 +97,7 @@ test.group('Admin | invitations', (group) => {
     assert,
   }) => {
     const admin = await signupAs(client, 'admin')
-    const user = await createUser('vendor@example.com', 'vendor')
+    const user = await createUser('vendor@example.com')
     const vendor = await Vendor.create({ uuid: string.uuid(), userId: user.id })
 
     const response = await client
@@ -89,7 +106,6 @@ test.group('Admin | invitations', (group) => {
       .json({ email: 'vendor@example.com', role: 'vendor' })
 
     response.assertStatus(409)
-    assert.equal((response.body() as any).existingRole, 'vendor')
     assert.equal((response.body() as any).vendorUuid, vendor.uuid)
   })
 

@@ -2,13 +2,6 @@ import { type SchemaRules } from '@adonisjs/lucid/types/schema_generator'
 
 export default {
   tables: {
-    ['users']: {
-      columns: {
-        ['role']: {
-          tsType: "'admin' | 'customer' | 'vendor'",
-        },
-      },
-    },
     ['addresses']: {
       columns: {
         ['owner_type']: {

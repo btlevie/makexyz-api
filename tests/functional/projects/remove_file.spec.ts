@@ -52,7 +52,6 @@ async function seedCapableVendor() {
     uuid: string.uuid(),
     email: `v-${string.uuid()}@test.com`,
     password: 'password123',
-    role: 'vendor',
   })
   const vendor = await Vendor.create({
     uuid: string.uuid(),

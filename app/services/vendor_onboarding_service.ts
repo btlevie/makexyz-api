@@ -22,12 +22,13 @@ import env from '#start/env'
 import Address from '#models/address'
 import AuditEvent from '#models/audit_event'
 import Material from '#models/material'
-import Vendor from '#models/vendor'
+import type Vendor from '#models/vendor'
 import VendorPayoutRate from '#models/vendor_payout_rate'
 import VendorTaxDocument from '#models/vendor_tax_document'
 import VendorTechnologyCapability from '#models/vendor_technology_capability'
 import { isPayoutMethodReady } from '#services/vendor_payout_method_service'
 import { moderateDisplayName } from '#services/vendor_profile_service'
+import { actingVendor } from '#services/identity_service'
 
 type Technology = VendorTechnologyCapability['technology']
 type TaxClassification = NonNullable<Vendor['taxClassification']>
@@ -106,17 +107,16 @@ export type OnboardingSnapshot = {
 }
 
 /**
- * Resolves the calling user's Vendor record, or null if they aren't a vendor
- * at all. No established policy/ability convention exists yet in this
- * codebase (see CLAUDE.md) - a manual role check, same as `isStaff` in
- * project_grant_service.ts.
+ * Resolves the calling user's Vendor record while the session is acting as a
+ * vendor (identity_service.ts), or null - no Vendor record, or acting as a
+ * customer. The vendor route group is already gated on the vendor role
+ * (middleware.role); this is the record lookup, and defence in depth behind
+ * it. No policy/ability convention exists yet in this codebase (see
+ * CLAUDE.md).
  */
 export async function resolveVendor(ctx: HttpContext): Promise<Vendor | null> {
-  const user = ctx.auth.getUserOrFail()
-  if (user.role !== 'vendor') {
-    return null
-  }
-  return Vendor.findBy('userId', user.id)
+  ctx.auth.getUserOrFail()
+  return actingVendor(ctx)
 }
 
 /**

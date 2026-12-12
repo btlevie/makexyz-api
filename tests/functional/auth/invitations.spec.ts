@@ -2,6 +2,7 @@ import string from '@adonisjs/core/helpers/string'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
+import Admin from '#models/admin'
 import AuditEvent from '#models/audit_event'
 import Invitation from '#models/invitation'
 import User from '#models/user'
@@ -62,8 +63,8 @@ test.group('Auth | invitations', (group) => {
     assert.equal(body.user.vendor.status, 'onboarding')
     assert.isFalse(body.user.vendor.onboardingComplete)
 
+    assert.equal(body.user.activeRole, 'vendor')
     const user = await User.findByOrFail('email', 'vendor@example.com')
-    assert.equal(user.role, 'vendor')
     assert.equal(user.fullName, 'Vendor Person')
     const vendor = await Vendor.findByOrFail('userId', user.id)
     assert.equal(vendor.status, 'onboarding')
@@ -99,7 +100,9 @@ test.group('Auth | invitations', (group) => {
     response.assertStatus(200)
     assert.isNull(await User.findBy('email', 'attacker@example.com'))
     const user = await User.findByOrFail('email', 'vendor@example.com')
-    assert.equal(user.role, 'vendor')
+    // A vendor invite makes a vendor, whatever the body says.
+    assert.isNotNull(await Vendor.findBy('userId', user.id))
+    assert.isNull(await Admin.findBy('userId', user.id))
   })
 
   test('the link is single-use', async ({ client, assert }) => {
@@ -194,7 +197,7 @@ test.group('Auth | invitations', (group) => {
     assert.equal((show.body() as any).reason, 'revoked')
   })
 
-  test('accepting fails if the email was taken after the invite was sent', async ({
+  test('an account created after the invite was sent must sign in to accept', async ({
     client,
     assert,
   }) => {
@@ -209,14 +212,15 @@ test.group('Auth | invitations', (group) => {
       uuid: string.uuid(),
       email: 'Vendor@Example.com',
       password: 'password123',
-      role: 'customer',
     })
 
     const response = await client
       .post(acceptUrl)
       .json({ password: 'password123', passwordConfirmation: 'password123' })
 
-    response.assertStatus(409)
+    // Never a password for someone else's account - they sign in instead.
+    response.assertStatus(401)
+    assert.equal((response.body() as any).code, 'sign_in_required')
     assert.lengthOf(await Vendor.all(), 0)
     const invitation = await Invitation.findByOrFail('email', 'vendor@example.com')
     assert.equal(invitation.status, 'pending')

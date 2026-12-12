@@ -11,8 +11,9 @@ import { MessagingSuspendedError, submitMessage } from '#services/message_servic
 
 /**
  * A customer starting a conversation with a vendor - the only way a
- * conversation begins without an order. Needs a customer account with a
- * verified email; vendors can never start one. See
+ * conversation begins without an order. Needs the customer role and a
+ * verified email; a user who is also a vendor can never message their own
+ * vendor (an 'own_vendor' refusal reads like any unavailable vendor). See
  * conversation_service.ts#createInquiry for every other condition.
  */
 export default class InquiriesController {
@@ -26,30 +27,22 @@ export default class InquiriesController {
       return response.notFound({ error: 'Vendor not found' })
     }
 
-    // Accounts made through /auth/signup don't get a Customer row until they
+    // Customer-role route (middleware.role). Accounts made through
+    // /auth/signup, and vendors buying, don't get a Customer row until they
     // need one - same lazy creation as guest claims.
-    const customer =
-      user.role === 'customer'
-        ? await Customer.firstOrCreate(
-            { userId: user.id },
-            { userId: user.id, uuid: string.uuid() }
-          )
-        : null
+    const customer = await Customer.firstOrCreate(
+      { userId: user.id },
+      { userId: user.id, uuid: string.uuid() }
+    )
 
     let conversation
     try {
-      if (!customer) {
-        throw new InquiryNotAllowedError(
-          'not_a_customer',
-          'Only customer accounts can message vendors'
-        )
-      }
       conversation = await createInquiry({ user, customer, vendor, subject })
     } catch (error) {
       if (!(error instanceof InquiryNotAllowedError)) throw error
       switch (error.code) {
         case 'email_unverified':
-        case 'not_a_customer':
+        case 'account_suspended':
           return response.forbidden({ error: error.message, code: error.code })
         case 'already_open':
           return response.conflict({

@@ -16,7 +16,7 @@ import Quote from '#models/quote'
 import QuoteItem from '#models/quote_item'
 import User from '#models/user'
 import Vendor from '#models/vendor'
-import { activeVendorAttributes } from '#tests/helpers/vendors'
+import { activeVendorAttributes, makeAdmin } from '#tests/helpers/vendors'
 import QuoteEmailNotification from '#mails/quote_email_notification'
 import { issueGrant } from '#services/project_grant_service'
 import env from '#start/env'
@@ -161,7 +161,6 @@ async function seedCapableVendors() {
     uuid: string.uuid(),
     email: `v-${string.uuid()}@test.com`,
     password: 'password123',
-    role: 'vendor',
   })
   const vendor = await Vendor.create({
     uuid: string.uuid(),
@@ -205,8 +204,7 @@ async function adminSession(client: any) {
   })
   response.assertStatus(200)
   const user = await User.findByOrFail('email', email)
-  user.role = 'admin'
-  await user.save()
+  await makeAdmin(user)
   return response.session()
 }
 

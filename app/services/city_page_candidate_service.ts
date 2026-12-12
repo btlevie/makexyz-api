@@ -28,13 +28,13 @@ import LocationCandidatesDigestNotification, {
 import LocationCandidate from '#models/location_candidate'
 import SearchEvent from '#models/search_event'
 import type ServiceLocation from '#models/service_location'
-import User from '#models/user'
 import {
   addPostalCode,
   createCityPage,
   findByCity,
   findByPlaceId,
 } from '#services/service_location_service'
+import { activeAdminUsers } from '#services/identity_service'
 
 const config = vendorSearchConfig.cityPages.candidates
 
@@ -194,7 +194,7 @@ export async function sendCandidatesDigest(now = DateTime.now()): Promise<number
         : a.nearestPage.localeCompare(b.nearestPage)
   )
 
-  const admins = await User.query().where('role', 'admin')
+  const admins = await activeAdminUsers()
   for (const admin of admins) {
     try {
       await mail.send(new LocationCandidatesDigestNotification(admin.email, groups))

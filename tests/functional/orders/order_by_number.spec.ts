@@ -9,6 +9,7 @@ import Quote from '#models/quote'
 import User from '#models/user'
 import { generateOrderNumber } from '#services/order_number_service'
 import { issueGrant } from '#services/project_grant_service'
+import { makeAdmin } from '#tests/helpers/vendors'
 
 async function placedOrder(customerId: number | null = null) {
   const project = await Project.create({
@@ -119,8 +120,7 @@ test.group('Orders | by order number', (group) => {
 
   test('staff can open any order', async ({ client }) => {
     const { session, user } = await signup(client)
-    user.role = 'admin'
-    await user.save()
+    await makeAdmin(user)
     const { order } = await placedOrder()
 
     const response = await client.get(`/v1/orders/${order.orderNumber}`).withSession(session)

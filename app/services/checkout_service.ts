@@ -38,6 +38,7 @@ import { computeManualPayoutBreakdown } from '#services/payout_calculation_servi
 import { createPayoutForAcceptedOrder } from '#services/vendor_payout_service'
 import { postSystemMessage } from '#services/message_service'
 import { isLatestInLineage } from '#services/quote_generation_service'
+import { isSamePartyById } from '#services/identity_service'
 
 /**
  * How long a checkout session waits for a vendor to accept before releasing
@@ -80,6 +81,31 @@ export function isPayable(quote: Pick<Quote, 'vendorId' | 'status'>): boolean {
 
 /** The manual quote changed (superseded, expired, declined) between checkout and authorization. */
 class ManualQuoteNoLongerOpenError extends Error {}
+
+/**
+ * The paying customer and the manual quote's vendor are the same person
+ * (identity_service.ts#isSameParty) - nobody pays themselves. Refused before
+ * any provider call; if it's ever caught after authorization, the hold is
+ * released.
+ */
+export class SelfDealingError extends Error {
+  constructor(message = "You can't pay for a quote from your own vendor account") {
+    super(message)
+    this.name = 'SelfDealingError'
+  }
+}
+
+/** Throws SelfDealingError when a manual quote's vendor belongs to the paying customer. */
+async function assertNotSelfDealing(
+  quote: Quote,
+  customerId: number | null,
+  trx?: TransactionClientContract
+) {
+  if (!isManualQuote(quote)) return
+  if (await isSamePartyById({ customerId, vendorId: quote.vendorId }, trx)) {
+    throw new SelfDealingError()
+  }
+}
 
 /** Order statuses that mean nothing was committed - they don't stop a quote reopening. */
 const UNCOMMITTED_ORDER_STATUSES: Order['status'][] = ['cancelled', 'refunded', 'rejected']
@@ -253,6 +279,8 @@ export async function createCheckoutSession(
         : `Quote ${quote.uuid} must be accepted before checkout`
     )
   }
+  // Before any session exists, and so before any payment provider call.
+  await assertNotSelfDealing(quote, customerId)
 
   const existing = await CheckoutSession.query()
     .where('quoteId', quote.id)
@@ -372,10 +400,15 @@ export async function authorizeCheckoutSession(
       )
       return { status: 'authorized', payment, order }
     } catch (error) {
-      if (!(error instanceof ManualQuoteNoLongerOpenError)) throw error
+      if (
+        !(error instanceof ManualQuoteNoLongerOpenError) &&
+        !(error instanceof SelfDealingError)
+      ) {
+        throw error
+      }
       // The vendor replaced (or the clock expired) the quote while the
-      // customer was paying: release the hold rather than charge for an offer
-      // that no longer stands.
+      // customer was paying - or the payer is the vendor themselves: release
+      // the hold rather than charge for an offer that can't stand.
       await getPaymentGateway(provider)
         .cancel(result.transactionId)
         .catch((cancelError) => {
@@ -385,6 +418,7 @@ export async function authorizeCheckoutSession(
           )
         })
       await failAttempt(checkoutSession, existingPayment)
+      if (error instanceof SelfDealingError) throw error
       throw new PaymentAuthorizationFailedError(
         'This quote changed while you were paying - nothing was charged. Please review the latest quote.'
       )
@@ -545,6 +579,10 @@ async function finalizeManualAuthorization(
     if (locked.status !== 'sent' || (locked.expiresAt && locked.expiresAt <= DateTime.now())) {
       throw new ManualQuoteNoLongerOpenError()
     }
+    // Backstop for createCheckoutSession's check: the order created below is
+    // already accepted by the quote's vendor, so this is the last gate before
+    // a same-party order exists. The caller releases the hold.
+    await assertNotSelfDealing(locked, checkoutSession.customerId, trx)
     const now = DateTime.now()
 
     let payment: Payment

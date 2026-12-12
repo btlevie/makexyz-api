@@ -3,6 +3,7 @@ name: Login
 method: POST
 url: '{{base_url}}/auth/login'
 order: 2000
+description: 'Starts a web session. Optional role (customer | vendor) picks the session''s active role; without it a vendor with no customer record lands in vendor, everyone else in customer. A role the account lacks falls back to the default.'
 headers:
   - key: Content-Type
     value: application/json
@@ -11,5 +12,6 @@ body:
   content: |-
     {
       "email": "jane@example.com",
-      "password": "password123"
+      "password": "password123",
+      "role": "customer"
     }

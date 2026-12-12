@@ -1,3 +1,3 @@
 $kind: collection
 name: Admin
-description: 'Admin-only endpoints. Requires a user account with role=admin. Covers quote review/splitting and vendor payout management.'
+description: 'Admin-only endpoints. Requires a user with an active admins record (no switchable role). Covers quote review/splitting, vendor and user management, and vendor payout management.'

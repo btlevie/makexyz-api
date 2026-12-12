@@ -12,8 +12,10 @@ import Order from '#models/order'
 import Project from '#models/project'
 import Quote from '#models/quote'
 import User from '#models/user'
+import Vendor from '#models/vendor'
 import { issueGrant } from '#services/project_grant_service'
 import { signedClaimPath } from '#services/guest_claim_service'
+import { activeVendorAttributes } from '#tests/helpers/vendors'
 
 /**
  * A project with a configured quote, its shipping address, an active checkout
@@ -328,5 +330,43 @@ test.group('Account | guest claims', (group) => {
     const resend = await client.post('/v1/account/guest-claims').withSession(noHistory.session())
     resend.assertStatus(202)
     mails.assertSentCount(GuestClaimNotification, 1)
+  })
+
+  test('a vendor-only account links its guest orders from the vendor role and gains the customer role', async ({
+    client,
+    assert,
+  }) => {
+    const { mails } = mail.fake()
+    const user = await User.create({
+      uuid: string.uuid(),
+      email: 'maker@example.com',
+      password: 'password123',
+    })
+    await Vendor.create({ uuid: string.uuid(), userId: user.id, ...activeVendorAttributes() })
+    const guest = await guestCustomer('maker@example.com')
+    const { order } = await projectWithOrder(guest.id)
+
+    const login = await client
+      .post('/v1/auth/login')
+      .json({ email: user.email, password: 'password123' })
+    login.assertStatus(200)
+    assert.equal((login.body() as any).data.user.activeRole, 'vendor')
+    assert.deepEqual((login.body() as any).data.user.availableRoles, ['vendor'])
+
+    const resend = await client.post('/v1/account/guest-claims').withSession(login.session())
+    resend.assertStatus(202)
+    mails.assertSentCount(GuestClaimNotification, 1)
+
+    const confirm = await client.post(signedClaimPath(guest, user)).withSession(login.session())
+    confirm.assertStatus(200)
+    assert.equal((confirm.body() as any).data.orders, 1)
+
+    const customer = await Customer.findByOrFail('userId', user.id)
+    await order.refresh()
+    assert.equal(order.customerId, customer.id)
+
+    const profile = await client.get('/v1/account/profile').withSession(login.session())
+    assert.deepEqual((profile.body() as any).data.availableRoles, ['customer', 'vendor'])
+    assert.equal((profile.body() as any).data.activeRole, 'vendor')
   })
 })

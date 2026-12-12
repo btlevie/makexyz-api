@@ -2,7 +2,9 @@ import string from '@adonisjs/core/helpers/string'
 import { DateTime } from 'luxon'
 import env from '#start/env'
 import Material from '#models/material'
+import Admin from '#models/admin'
 import User from '#models/user'
+import { ACTIVE_ROLE_SESSION_KEY } from '#services/identity_service'
 import type Vendor from '#models/vendor'
 import VendorTaxDocument from '#models/vendor_tax_document'
 import VendorTechnologyCapability from '#models/vendor_technology_capability'
@@ -38,7 +40,21 @@ export function listedVendorAttributes(slug = `vendor-${string.generateRandom(8)
   }
 }
 
-/** Signs up through the public endpoint (for a session), then sets the role. */
+/** Makes the user an admin - an active `admins` row (identity comes from records). */
+export async function makeAdmin(user: User) {
+  return Admin.firstOrCreate({ userId: user.id }, { userId: user.id, uuid: string.uuid() })
+}
+
+/**
+ * The session acting in `role` (identity_service.ts) - what PUT
+ * /v1/account/role does. Test sessions are plain values, so this just sets
+ * the key; the API still re-checks it against the user's records.
+ */
+export function withRole(session: Record<string, any>, role: 'customer' | 'vendor') {
+  return { ...session, [ACTIVE_ROLE_SESSION_KEY]: role }
+}
+
+/** Signs up through the public endpoint (for a session); an admin also gets an admins row. */
 export async function signupAs(client: any, role: 'admin' | 'customer') {
   const email = `${role}-${string.uuid()}@test.com`
   const response = await client.post('/v1/auth/new-customer').json({
@@ -50,9 +66,8 @@ export async function signupAs(client: any, role: 'admin' | 'customer') {
   response.assertStatus(200)
 
   const user = await User.findByOrFail('email', email)
-  if (role !== 'customer') {
-    user.role = role
-    await user.save()
+  if (role === 'admin') {
+    await makeAdmin(user)
   }
   return { session: response.session(), user }
 }

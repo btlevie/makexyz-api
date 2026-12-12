@@ -46,5 +46,7 @@ router.use([
  */
 export const middleware = router.named({
   auth: () => import('#middleware/auth_middleware'),
+  admin: () => import('#middleware/admin_middleware'),
+  role: () => import('#middleware/role_middleware'),
   slicerCallbackAuth: () => import('#middleware/slicer_callback_auth_middleware'),
 })

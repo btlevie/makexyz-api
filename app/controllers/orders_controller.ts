@@ -1,12 +1,12 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import Order from '#models/order'
 import OrderTransformer from '#transformers/order_transformer'
-import { resolveProjectAsStaffOrOwner } from '#services/project_grant_service'
+import { resolveProjectAsAdminVendorOrOwner } from '#services/project_grant_service'
 
 export default class OrdersController {
   /**
    * Every order for a project - a receipt/status check after checkout.
-   * Public, same grant/customer/staff authorization as the quote and
+   * Public, same grant/customer/admin/vendor authorization as the quote and
    * checkout endpoints. A project used to drive at most one checkout flow,
    * but an admin-split quote now produces independent quote lineages that
    * each check out into their own order, so this returns all of them
@@ -15,7 +15,7 @@ export default class OrdersController {
   async show(ctx: HttpContext) {
     const { params, response, serialize } = ctx
 
-    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    const project = await resolveProjectAsAdminVendorOrOwner(ctx, params.projectUuid)
     if (!project) {
       return response.notFound({ error: 'Project not found' })
     }
@@ -35,7 +35,7 @@ export default class OrdersController {
   /**
    * One order by its number - the customer's order page (`/order/ORD-…`).
    * Same access as `show`, checked on the order's project: grant, owning
-   * customer or staff. A 404 for an unknown number and for someone else's
+   * customer, an admin or a vendor. A 404 for an unknown number and for someone else's
    * order alike, so it never confirms another customer's order exists.
    */
   async showByNumber(ctx: HttpContext) {
@@ -47,7 +47,7 @@ export default class OrdersController {
     if (!order?.project) {
       return response.notFound({ error: 'Order not found' })
     }
-    const project = await resolveProjectAsStaffOrOwner(ctx, order.project.uuid)
+    const project = await resolveProjectAsAdminVendorOrOwner(ctx, order.project.uuid)
     if (!project || project.id !== order.projectId) {
       return response.notFound({ error: 'Order not found' })
     }

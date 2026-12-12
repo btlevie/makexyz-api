@@ -20,7 +20,6 @@ async function createVendor(status: Vendor['status'] = 'onboarding') {
     uuid: string.uuid(),
     email: `vendor-${string.uuid()}@test.com`,
     password: 'password123',
-    role: 'vendor',
   })
   return Vendor.create({ uuid: string.uuid(), userId: user.id, status })
 }

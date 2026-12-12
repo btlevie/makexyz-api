@@ -7,7 +7,7 @@
 import db from '@adonisjs/lucid/services/db'
 import Order from '#models/order'
 import OrderStatusHistory from '#models/order_status_history'
-import Vendor from '#models/vendor'
+import type Vendor from '#models/vendor'
 import { captureCheckoutSession } from '#services/checkout_service'
 import { vendorCanAcceptOrder } from '#services/order_routing_service'
 import { computePayoutBreakdown } from '#services/payout_calculation_service'
@@ -15,6 +15,7 @@ import { assertPayoutMethodReady } from '#services/vendor_payout_method_service'
 import { hasCurrentAgreement } from '#services/vendor_onboarding_service'
 import { createPayoutForAcceptedOrder } from '#services/vendor_payout_service'
 import { openOrderThreadSafely } from '#services/conversation_service'
+import { isSameParty } from '#services/identity_service'
 
 export class VendorNotEligibleError extends Error {
   constructor(message: string) {
@@ -51,7 +52,7 @@ export async function listAcceptableOrders(vendor: Vendor): Promise<Order[]> {
 
   const acceptable: Order[] = []
   for (const order of candidates) {
-    if (await vendorCanAcceptOrder(vendor.id, order)) {
+    if (await vendorCanAcceptOrder(vendor, order)) {
       acceptable.push(order)
     }
   }
@@ -80,13 +81,22 @@ export async function listAcceptableOrders(vendor: Vendor): Promise<Order[]> {
  * vendorCanAcceptOrder) and on the current vendor agreement version - a
  * version bump blocks new acceptances until they re-accept, without
  * deactivating them (see docs/VENDOR_ONBOARDING.md).
+ *
+ * A vendor can never accept an order their own user placed (isSameParty) -
+ * checked here explicitly, not only inside vendorCanAcceptOrder, so a change
+ * to eligibility can't silently drop it. Refused before the status flip, so
+ * nothing is captured and no payout is created.
  */
 export async function acceptOrder(order: Order, vendor: Vendor, userId: number): Promise<Order> {
+  if (await isSameParty({ customerId: order.customerId, vendor })) {
+    throw new VendorNotEligibleError("You can't accept an order you placed")
+  }
+
   if (!hasCurrentAgreement(vendor)) {
     throw new VendorNotEligibleError('Accept the current vendor agreement before accepting orders')
   }
 
-  const eligible = await vendorCanAcceptOrder(vendor.id, order)
+  const eligible = await vendorCanAcceptOrder(vendor, order)
   if (!eligible) {
     throw new VendorNotEligibleError(
       `Vendor ${vendor.uuid} is not eligible to accept order ${order.uuid}`

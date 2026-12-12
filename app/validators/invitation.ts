@@ -12,10 +12,12 @@ export const INVITATION_STATUSES: readonly string[] = ['pending', 'accepted', 'r
 
 /**
  * Invitee: accept an invitation. Deliberately no email or role - both come
- * from the invitation row, never from the request.
+ * from the invitation row, never from the request. The password is only for
+ * a new account (required then - invitation_service.ts#acceptInvitation); an
+ * existing account accepts signed in, with no password.
  */
 export const acceptInvitationValidator = vine.create({
   fullName: vine.string().trim().maxLength(255).optional(),
-  password: password(),
-  passwordConfirmation: password().sameAs('password'),
+  password: password().optional(),
+  passwordConfirmation: password().sameAs('password').optional().requiredIfExists('password'),
 })

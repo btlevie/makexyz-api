@@ -1,0 +1,6 @@
+$kind: http-request
+name: 'Reinstate User'
+method: POST
+url: '{{base_url}}/admin/users/{{user_uuid}}/reinstate'
+order: 2000
+description: 'Lifts an account-wide suspension, and reinstates the user''s vendor record if it was suspended. 409 not suspended.'

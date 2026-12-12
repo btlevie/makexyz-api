@@ -176,7 +176,6 @@ test.group('Projects | email capture', (group) => {
       fullName: 'Account Holder',
       email: 'account@example.com',
       password: 'password123',
-      role: 'customer',
     })
     const owner = await Customer.create({
       uuid: string.uuid(),

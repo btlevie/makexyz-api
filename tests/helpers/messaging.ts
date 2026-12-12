@@ -8,7 +8,12 @@ import User from '#models/user'
 import Vendor from '#models/vendor'
 import { analyzeHeldMessage } from '#services/message_analysis_service'
 import { fakeWebRisk } from '#services/url_analysis_service'
-import { activeVendorAttributes, listedVendorAttributes, signupAs } from '#tests/helpers/vendors'
+import {
+  activeVendorAttributes,
+  listedVendorAttributes,
+  signupAs,
+  withRole,
+} from '#tests/helpers/vendors'
 
 /** A signed-in customer whose email is already verified - able to message vendors. */
 export async function verifiedCustomer(client: any) {
@@ -31,7 +36,7 @@ export async function activeVendor(client: any, displayName = 'Acme Print') {
   response.assertStatus(200)
 
   const user = await User.findByOrFail('email', email)
-  user.merge({ role: 'vendor', emailVerifiedAt: DateTime.now() })
+  user.merge({ emailVerifiedAt: DateTime.now() })
   await user.save()
   const vendor = await Vendor.create({
     uuid: string.uuid(),
@@ -41,7 +46,8 @@ export async function activeVendor(client: any, displayName = 'Acme Print') {
     // Listed in the directory - only listed vendors take inquiries.
     ...listedVendorAttributes(),
   })
-  return { session: response.session(), user, vendor }
+  // Signed up as a customer, so act as the vendor.
+  return { session: withRole(response.session(), 'vendor'), user, vendor }
 }
 
 /** A message payload with a fresh idempotency key. */

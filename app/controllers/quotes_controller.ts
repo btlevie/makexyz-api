@@ -45,9 +45,9 @@ import {
 } from '#services/production_time_service'
 import { isServiceableCountry } from '#services/serviceable_country_service'
 import {
-  isStaff,
-  resolveProjectAsStaffOrOwner,
-  staffCanReach,
+  canReachAnyProject,
+  resolveProjectAsAdminVendorOrOwner,
+  canReachProject,
 } from '#services/project_grant_service'
 import { attachLeadCustomer } from '#services/lead_customer_service'
 import {
@@ -56,6 +56,7 @@ import {
   reopenQuote,
 } from '#services/checkout_service'
 import { QuoteReviewError, submitQuoteForReview } from '#services/quote_review_service'
+import { AccountSuspendedError, actingCustomer } from '#services/identity_service'
 
 /**
  * A manufacturer's custom quote (docs/plans/manual_quotes.md) is priced by its
@@ -88,18 +89,18 @@ async function isProjectCustomer(ctx: HttpContext, project: Project): Promise<bo
 
 export default class QuotesController {
   /**
-   * Every quote for a project a customer/staff should see - one per lineage
+   * Every quote for a project a customer, admin or vendor should see - one per lineage
    * (its latest revision only), excluding lineages that ended `rejected` (a
    * dead end). A `needs_review` lineage IS included, so the frontend can
    * render its own "further review needed" message instead of a price. This
    * is how a customer discovers there's more than one quote to review after
    * an admin split, or that their one quote isn't ready yet. Public, same
-   * grant/customer/staff authorization as configure/accept.
+   * grant/customer/admin/vendor authorization as configure/accept.
    */
   async index(ctx: HttpContext) {
     const { params, response, serialize } = ctx
 
-    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    const project = await resolveProjectAsAdminVendorOrOwner(ctx, params.projectUuid)
     if (!project) {
       return response.notFound({ error: 'Project not found' })
     }
@@ -136,13 +137,13 @@ export default class QuotesController {
    * produced in that time. Quote-scoped (unlike shipping options) because
    * feasibility depends on the quote's items. Uses the same config, fee
    * formula, and feasibility check as configure, so an `available` tier is
-   * one configure will accept. Public, same grant/customer/staff
+   * one configure will accept. Public, same grant/customer/admin/vendor
    * authorization as configure/accept.
    */
   async productionTimeOptions(ctx: HttpContext) {
     const { params, response, serialize } = ctx
 
-    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    const project = await resolveProjectAsAdminVendorOrOwner(ctx, params.projectUuid)
     if (!project) {
       return response.notFound({ error: 'Project not found' })
     }
@@ -176,11 +177,19 @@ export default class QuotesController {
    * same functions the slicer-callback auto-quote path uses, so the two can
    * never price a file differently.
    */
-  async store({ auth, params, request, response, serialize }: HttpContext) {
+  async store(ctx: HttpContext) {
+    const { auth, params, request, response, serialize } = ctx
     const user = auth.getUserOrFail()
     const { items } = await request.validateUsing(createQuoteValidator)
+    if (user.isSuspended) {
+      return response.forbidden({
+        error: new AccountSuspendedError().message,
+        code: 'account_suspended',
+      })
+    }
 
-    const customer = await Customer.findBy('userId', user.id)
+    // The project's own customer, acting as a customer.
+    const customer = await actingCustomer(ctx)
     const project = customer
       ? await Project.query()
           .where('uuid', params.projectUuid)
@@ -274,7 +283,7 @@ export default class QuotesController {
 
     // Resolved before the body is validated, so someone else's project is a
     // 404 whatever they send, and a manual project gets its own body.
-    const reached = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    const reached = await resolveProjectAsAdminVendorOrOwner(ctx, params.projectUuid)
     if (!reached) {
       return response.notFound({ error: 'Project not found' })
     }
@@ -298,10 +307,10 @@ export default class QuotesController {
       marketingOptIn,
     } = await request.validateUsing(configureQuoteValidator)
 
-    const staff = await isStaff(ctx)
+    const adminOrVendor = await canReachAnyProject(ctx)
     const project = reached
 
-    if (!project.customerId && !staff && !email) {
+    if (!project.customerId && !adminOrVendor && !email) {
       return response.unprocessableEntity({
         error: 'An email address is required with the shipping address',
       })
@@ -318,7 +327,7 @@ export default class QuotesController {
 
     // Either an existing saved address (scoped to this project's own
     // customer - never another customer's, and never matched at all for a
-    // staff-configured project with no customer yet) or inline fields to
+    // admin/vendor-configured project with no customer yet) or inline fields to
     // create a new one.
     let address: QuoteAddressInput
     if (addressUuid) {
@@ -410,7 +419,7 @@ export default class QuotesController {
     const { params, request, response, serialize } = ctx
     const { items } = await request.validateUsing(updateQuoteQuantitiesValidator)
 
-    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    const project = await resolveProjectAsAdminVendorOrOwner(ctx, params.projectUuid)
     if (!project) {
       return response.notFound({ error: 'Project not found' })
     }
@@ -475,7 +484,7 @@ export default class QuotesController {
   async accept(ctx: HttpContext) {
     const { params, response, serialize } = ctx
 
-    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    const project = await resolveProjectAsAdminVendorOrOwner(ctx, params.projectUuid)
     if (!project) {
       return response.notFound({ error: 'Project not found' })
     }
@@ -554,7 +563,7 @@ export default class QuotesController {
   async reopen(ctx: HttpContext) {
     const { params, response, serialize } = ctx
 
-    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    const project = await resolveProjectAsAdminVendorOrOwner(ctx, params.projectUuid)
     if (!project) {
       return response.notFound({ error: 'Project not found' })
     }
@@ -598,7 +607,7 @@ export default class QuotesController {
       submitQuoteReviewValidator
     )
 
-    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    const project = await resolveProjectAsAdminVendorOrOwner(ctx, params.projectUuid)
     if (!project) {
       return response.notFound({ error: 'Project not found' })
     }
@@ -645,11 +654,11 @@ export default class QuotesController {
 
   /**
    * One quote, by uuid. A manual project's drafts and held quotes are only
-   * visible to its vendor and admins (staffCanReach), never the customer.
+   * visible to its vendor and admins (canReachProject), never the customer.
    */
   async show(ctx: HttpContext) {
     const { params, response, serialize } = ctx
-    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    const project = await resolveProjectAsAdminVendorOrOwner(ctx, params.projectUuid)
     if (!project) {
       return response.notFound({ error: 'Project not found' })
     }
@@ -663,7 +672,7 @@ export default class QuotesController {
       quote &&
       project.source === 'manual' &&
       !CUSTOMER_VISIBLE_MANUAL_STATUSES.includes(quote.status) &&
-      !(await staffCanReach(ctx, project))
+      !(await canReachProject(ctx, project))
     if (!quote || hidden) {
       return response.notFound({ error: 'Quote not found' })
     }
@@ -678,7 +687,7 @@ export default class QuotesController {
   async decline(ctx: HttpContext) {
     const { params, request, response, serialize } = ctx
     const { reason } = await request.validateUsing(declineManualQuoteValidator)
-    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    const project = await resolveProjectAsAdminVendorOrOwner(ctx, params.projectUuid)
     if (!project) {
       return response.notFound({ error: 'Project not found' })
     }

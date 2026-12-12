@@ -32,7 +32,8 @@ export default class EmailVerificationsController {
    * reason as guest claims: a link opened in someone else's session must not
    * verify their account.
    */
-  async confirm({ auth, params, request, response, serialize }: HttpContext) {
+  async confirm(ctx: HttpContext) {
+    const { auth, params, request, response, serialize } = ctx
     const user = auth.getUserOrFail()
     if (!request.hasValidSignature(EMAIL_VERIFICATION_SIGNATURE_PURPOSE)) {
       return response.forbidden({ error: 'This link is invalid or has expired' })
@@ -42,6 +43,6 @@ export default class EmailVerificationsController {
     }
 
     await markEmailVerified(user)
-    return await serialize(UserTransformer.transform(user))
+    return await serialize(UserTransformer.transform(user, ctx))
   }
 }

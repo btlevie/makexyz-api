@@ -8,6 +8,7 @@ import type { InferData, InferVariants } from '@adonisjs/core/types/transformers
 import type AddressTransformer from '#transformers/address_transformer'
 import type AdminMessageTransformer from '#transformers/admin_message_transformer'
 import type AdminQuoteReviewTransformer from '#transformers/admin_quote_review_transformer'
+import type AdminUserTransformer from '#transformers/admin_user_transformer'
 import type AdminVendorTransformer from '#transformers/admin_vendor_transformer'
 import type ConversationTransformer from '#transformers/conversation_transformer'
 import type CustomerTransformer from '#transformers/customer_transformer'
@@ -57,6 +58,10 @@ export namespace Data {
   export type AdminQuoteReview = InferData<AdminQuoteReviewTransformer>
   export namespace AdminQuoteReview {
     export type Variants = InferVariants<AdminQuoteReviewTransformer>
+  }
+  export type AdminUser = InferData<AdminUserTransformer>
+  export namespace AdminUser {
+    export type Variants = InferVariants<AdminUserTransformer>
   }
   export type AdminVendor = InferData<AdminVendorTransformer>
   export namespace AdminVendor {

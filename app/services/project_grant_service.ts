@@ -15,11 +15,18 @@
  */
 import encryption from '@adonisjs/core/services/encryption'
 import type { HttpContext } from '@adonisjs/core/http'
-import Customer from '#models/customer'
 import Project from '#models/project'
 import ProjectFile from '#models/project_file'
-import Vendor from '#models/vendor'
+import type Vendor from '#models/vendor'
 import env from '#start/env'
+import {
+  actingCustomer,
+  activeRole,
+  cachedIsAdmin,
+  isSameParty,
+  loadIdentity,
+  resolveIsAdmin,
+} from '#services/identity_service'
 
 /** Namespaces the signature so a grant can't be replayed as another token. */
 const GRANT_PURPOSE = 'anonymous_project_grant'
@@ -44,86 +51,86 @@ export function readGrant(ctx: HttpContext): string | null {
 }
 
 /**
- * Resolves a project the caller is allowed to act on, by either route:
- * an authenticated customer who owns it, or a valid grant naming it.
- *
- * Returns null rather than throwing so callers can 404 uniformly - deliberately
- * not distinguishing "no such project" from "not yours", which would confirm
- * the existence of other people's projects.
+ * Vendor statuses with project access. Suspended is included: a suspended
+ * vendor can't accept new orders but still has to finish (and so see) the
+ * ones already accepted. A vendor still onboarding or awaiting review hasn't
+ * been vetted and gets no access - see docs/VENDOR_ONBOARDING.md.
  */
-/**
- * Vendor statuses with staff project access. Suspended is included: a
- * suspended vendor can't accept new orders but still has to finish (and so
- * see) the ones already accepted. A vendor still onboarding or awaiting review
- * hasn't been vetted and gets no access - see docs/VENDOR_ONBOARDING.md.
- */
-const STAFF_VENDOR_STATUSES: Vendor['status'][] = ['active', 'suspended']
+export const VETTED_VENDOR_STATUSES: Vendor['status'][] = ['active', 'suspended']
 
 /**
- * Whether the caller may reach any project, not just their own: admins, and
- * vendors whose onboarding has been approved. Async because a vendor's access
- * depends on their Vendor record's status, not just their role - always
- * `await` it (an un-awaited Promise is truthy).
+ * Whether the caller is acting as a vetted vendor: the session's active role
+ * is `vendor` (identity_service.ts) and their Vendor record is active or
+ * suspended. A user who is also a customer gets no vendor powers while
+ * acting as a customer. Async - always `await` it.
  */
-export async function isStaff(ctx: HttpContext): Promise<boolean> {
-  const user = ctx.auth.user
-  if (!user) {
-    return false
-  }
-  if (user.role === 'admin') {
-    return true
-  }
-  if (user.role !== 'vendor') {
-    return false
-  }
-  const vendor = await Vendor.findBy('userId', user.id)
-  return !!vendor && STAFF_VENDOR_STATUSES.includes(vendor.status)
+export async function isVendor(ctx: HttpContext): Promise<boolean> {
+  if ((await activeRole(ctx)) !== 'vendor') return false
+  const { vendor } = await loadIdentity(ctx)
+  return !!vendor && VETTED_VENDOR_STATUSES.includes(vendor.status)
 }
 
 /**
- * Stricter than isStaff - admin only. Used for actions like splitting a
- * quote or force-assigning a vendor, which a vendor account (bundled into
- * isStaff's broader "may reach any project" check) shouldn't be able to do.
+ * Whether the caller may reach projects beyond their own: admins, and vetted
+ * vendors acting as vendors (isVendor). Which projects exactly is
+ * canReachProject's call. Async - always `await` it (an un-awaited Promise is
+ * truthy).
+ */
+export async function canReachAnyProject(ctx: HttpContext): Promise<boolean> {
+  return (await resolveIsAdmin(ctx)) || (await isVendor(ctx))
+}
+
+/**
+ * Admin only - an active `admins` record. Synchronous: it reads what the
+ * admin route middleware (admin_middleware.ts) resolved for this request, so
+ * it's false anywhere that middleware didn't run (fails closed); outside the
+ * admin group use `await resolveIsAdmin(ctx)`. Used for admin-only actions
+ * like splitting a quote. Any future path that assigns a vendor to an order
+ * (e.g. an admin force-assign) must refuse a same-party pairing -
+ * identity_service.ts#isSameParty.
  */
 export function isAdmin(ctx: HttpContext): boolean {
-  return ctx.auth.user?.role === 'admin'
+  return cachedIsAdmin(ctx)
 }
 
 /**
- * Whether staff access (see isStaff) reaches this particular project. An
- * instant-quote project is white-label work any vetted vendor may need to
+ * Whether admin/vendor access (see canReachAnyProject) reaches this project.
+ * An instant-quote project is white-label work any vetted vendor may need to
  * see, but a manual project belongs to one vendor and its customer
  * (docs/plans/manual_quotes.md, section 3) - only admins and that vendor.
+ * Never the vendor's own project as a customer: a user who is both can't use
+ * vendor powers (lock overrides and the like) on their own work.
  */
-export async function staffCanReach(ctx: HttpContext, project: Project): Promise<boolean> {
-  if (!(await isStaff(ctx))) return false
-  if (project.source !== 'manual') return true
-  const user = ctx.auth.user!
-  if (user.role === 'admin') return true
-  const vendor = await Vendor.findBy('userId', user.id)
-  return !!vendor && vendor.id === project.vendorId
+export async function canReachProject(ctx: HttpContext, project: Project): Promise<boolean> {
+  if (await resolveIsAdmin(ctx)) return true
+  if (!(await isVendor(ctx))) return false
+  const { vendor } = await loadIdentity(ctx)
+  if (!vendor) return false
+  if (project.source === 'manual' && vendor.id !== project.vendorId) return false
+  return !(await isSameParty({ customerId: project.customerId, vendor }))
 }
 
 /**
- * The project for an endpoint open to staff and to the project's own
- * customer or grant holder: staff (as far as staffCanReach allows) by uuid
- * alone, everyone else through resolveProject. Null = 404.
+ * The project for an endpoint open to admins/vendors and to the project's
+ * own customer or grant holder: admins and vendors (as far as
+ * canReachProject allows) by uuid alone, everyone else through
+ * resolveProject. Null = 404.
  */
-export async function resolveProjectAsStaffOrOwner(
+export async function resolveProjectAsAdminVendorOrOwner(
   ctx: HttpContext,
   projectUuid: string
 ): Promise<Project | null> {
-  if (await isStaff(ctx)) {
+  if (await canReachAnyProject(ctx)) {
     const project = await Project.findBy('uuid', projectUuid)
-    if (project && (await staffCanReach(ctx, project))) return project
+    if (project && (await canReachProject(ctx, project))) return project
   }
   return resolveProject(ctx, projectUuid)
 }
 
 /**
- * Resolves a project file the caller may act on, by the same three routes as
- * resolveProject plus staff access - staff need to reach anyone's file, since
- * correcting someone else's part is the entire point of the override.
+ * Resolves a project file the caller may act on, by the same routes as
+ * resolveProject plus admin/vendor access - they need to reach anyone's file,
+ * since correcting someone else's part is the entire point of the override.
  *
  * Preloads `project` (needed for the grant check), `sliceVariants` (needed by
  * every caller so far, which all reset slice data), `material` with its
@@ -147,12 +154,12 @@ export async function resolveProjectFile(
     return null
   }
 
-  if (await staffCanReach(ctx, projectFile.project)) {
+  if (await canReachProject(ctx, projectFile.project)) {
     return projectFile
   }
 
   // A customer-cancelled project (every file removed) is gone for everyone
-  // but staff - its grant and its owner's account no longer reach it.
+  // but admins/vendors - its grant and its owner's account no longer reach it.
   if (projectFile.project.status === 'cancelled') {
     return null
   }
@@ -161,12 +168,7 @@ export async function resolveProjectFile(
     return projectFile
   }
 
-  const user = ctx.auth.user
-  if (!user) {
-    return null
-  }
-
-  const customer = await Customer.findBy('userId', user.id)
+  const customer = await actingCustomer(ctx)
   if (!customer) {
     return null
   }
@@ -174,6 +176,15 @@ export async function resolveProjectFile(
   return projectFile.project.customerId === customer.id ? projectFile : null
 }
 
+/**
+ * Resolves a project the caller is allowed to act on, by either route: an
+ * authenticated customer (acting as a customer) who owns it, or a valid grant
+ * naming it.
+ *
+ * Returns null rather than throwing so callers can 404 uniformly - deliberately
+ * not distinguishing "no such project" from "not yours", which would confirm
+ * the existence of other people's projects.
+ */
 export async function resolveProject(
   ctx: HttpContext,
   projectUuid: string
@@ -184,12 +195,7 @@ export async function resolveProject(
     return Project.query().where('uuid', projectUuid).whereNot('status', 'cancelled').first()
   }
 
-  const user = ctx.auth.user
-  if (!user) {
-    return null
-  }
-
-  const customer = await Customer.findBy('userId', user.id)
+  const customer = await actingCustomer(ctx)
   if (!customer) {
     return null
   }

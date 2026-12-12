@@ -17,6 +17,8 @@ export default class extends BaseSchema {
           'vendor_payout',
           'vendor',
           'invitation',
+          // Account-level events: role switches, account-wide suspension.
+          'user',
         ])
         .notNullable()
       table.integer('entity_id').unsigned().notNullable().index()

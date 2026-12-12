@@ -53,7 +53,8 @@ const LIVE_ORDER_STATUSES: Order['status'][] = [
 
 export type InquiryRefusal =
   | 'email_unverified'
-  | 'not_a_customer'
+  | 'account_suspended'
+  | 'own_vendor'
   | 'vendor_unavailable'
   | 'blocked'
   | 'daily_cap_reached'
@@ -112,8 +113,18 @@ export async function createInquiry(input: {
 }): Promise<Conversation> {
   const { user, customer, vendor, subject } = input
 
-  if (user.role !== 'customer') {
-    throw new InquiryNotAllowedError('not_a_customer', 'Only customer accounts can message vendors')
+  // Account-wide suspension blocks new conversations whatever the role.
+  if (user.isSuspended) {
+    throw new InquiryNotAllowedError(
+      'account_suspended',
+      'This account is suspended. Please contact MakeXYZ support.'
+    )
+  }
+  // A user who is both customer and vendor can't open an inquiry to their own
+  // vendor - it would let them quote and pay themselves. Worded like any
+  // unavailable vendor.
+  if (vendor.userId === user.id) {
+    throw new InquiryNotAllowedError('own_vendor', 'This vendor is not taking inquiries')
   }
   if (!isEmailVerified(user)) {
     throw new InquiryNotAllowedError(

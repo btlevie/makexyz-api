@@ -23,6 +23,13 @@ export const signupValidator = vine.create({
 export const loginValidator = vine.create({
   email: email(),
   password: vine.string(),
+  /** Optional: start the session in this role (identity_service.ts). Defaults by records. */
+  role: vine.enum(['customer', 'vendor'] as const).optional(),
+})
+
+/** PUT /v1/account/role - switch the session's active role. */
+export const switchRoleValidator = vine.create({
+  role: vine.enum(['customer', 'vendor'] as const),
 })
 
 /**

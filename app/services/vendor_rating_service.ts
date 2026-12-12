@@ -47,6 +47,7 @@ import User from '#models/user'
 import Vendor from '#models/vendor'
 import VendorRating from '#models/vendor_rating'
 import { moderateContent } from '#services/content_moderation_service'
+import { isSameParty, isSamePartyById } from '#services/identity_service'
 
 const config = vendorSearchConfig.ratings
 
@@ -162,6 +163,10 @@ export async function submitRating(
   const problem = ratingWindowProblem(order)
   if (problem) throw new RatingError(problem, 422)
   if (!order.vendorId || !order.customerId) throw new RatingError('This order has no vendor.', 422)
+  // Never a rating of your own vendor (identity_service.ts#isSameParty).
+  if (await isSamePartyById({ customerId: order.customerId, vendorId: order.vendorId })) {
+    throw new RatingError("You can't rate your own vendor account.", 422)
+  }
   if (await VendorRating.findBy('orderId', order.id)) {
     throw new RatingError('This order has already been rated - you can edit that rating.', 409)
   }
@@ -356,6 +361,10 @@ export async function rateCustomer(
     throw new RatingError('You can rate the customer once the order is delivered.', 422)
   }
   if (!order.customerId) throw new RatingError('This order has no customer.', 422)
+  // Never a rating of your own customer account (identity_service.ts#isSameParty).
+  if (await isSameParty({ customerId: order.customerId, vendor })) {
+    throw new RatingError("You can't rate your own customer account.", 422)
+  }
   if (await CustomerRating.findBy('orderId', order.id)) {
     throw new RatingError("You've already rated this customer for this order.")
   }

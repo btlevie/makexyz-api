@@ -4,11 +4,14 @@ import type Invitation from '#models/invitation'
 /**
  * What the invitee's page sees: enough to prefill (and lock) the form, plus
  * the signed URL to POST the password to. Nothing about who invited them.
+ * `existingAccount` tells the page to ask the invitee to sign in and accept
+ * (no password) instead of creating an account.
  */
 export default class PublicInvitationTransformer extends BaseTransformer<Invitation> {
   constructor(
     invitation: Invitation,
-    private acceptUrl: string
+    private acceptUrl: string,
+    private existingAccount = false
   ) {
     super(invitation)
   }
@@ -22,6 +25,7 @@ export default class PublicInvitationTransformer extends BaseTransformer<Invitat
         expiresAt: this.resource.expiresAt,
       },
       acceptUrl: this.acceptUrl,
+      existingAccount: this.existingAccount,
     }
   }
 }

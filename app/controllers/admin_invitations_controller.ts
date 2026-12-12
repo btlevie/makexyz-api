@@ -31,15 +31,20 @@ export default class AdminInvitationsController {
     const input = await request.validateUsing(createInvitationValidator)
 
     try {
-      const { invitation, inviteUrl } = await createInvitation(input, auth.getUserOrFail())
-      return await serialize({ invitation: InvitationTransformer.transform(invitation), inviteUrl })
+      const { invitation, inviteUrl, existingAccount } = await createInvitation(
+        input,
+        auth.getUserOrFail()
+      )
+      // existingAccount: the email already has an account (e.g. a customer) -
+      // accepting attaches the vendor/admin record to it.
+      return await serialize({
+        invitation: InvitationTransformer.transform(invitation),
+        inviteUrl,
+        existingAccount,
+      })
     } catch (error) {
       if (error instanceof EmailInUseError) {
-        return response.conflict({
-          error: error.message,
-          existingRole: error.existingRole,
-          vendorUuid: error.vendorUuid,
-        })
+        return response.conflict({ error: error.message, vendorUuid: error.vendorUuid })
       }
       throw error
     }

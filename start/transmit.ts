@@ -10,13 +10,13 @@
 
 import type { HttpContext } from '@adonisjs/core/http'
 import transmit from '@adonisjs/transmit/services/main'
-import { isStaff, resolveProject } from '#services/project_grant_service'
+import { canReachAnyProject, resolveProject } from '#services/project_grant_service'
 import { resolveConversation } from '#services/conversation_access_service'
 
 /**
  * Slicing progress for a project's files. Uses the same three-way access
  * check as the rest of the anonymous instant-quote flow (grant header /
- * authenticated customer / staff) rather than requiring an account - forcing
+ * authenticated customer / admin or vendor) rather than requiring an account - forcing
  * one here would break the no-account-needed guest flow this system is built
  * on. `ctx.auth.user` is populated without needing this subscribe route
  * behind `middleware.auth()`, since SilentAuthMiddleware resolves it globally.
@@ -24,7 +24,7 @@ import { resolveConversation } from '#services/conversation_access_service'
 transmit.authorize<{ projectUuid: string }>(
   'projects/:projectUuid/progress',
   async (ctx: HttpContext, { projectUuid }) => {
-    if (await isStaff(ctx)) {
+    if (await canReachAnyProject(ctx)) {
       return true
     }
 

@@ -66,6 +66,18 @@ const routes = {
     tokens: [{"old":"/v1/account/profile","type":0,"val":"v1","end":""},{"old":"/v1/account/profile","type":0,"val":"account","end":""},{"old":"/v1/account/profile","type":0,"val":"profile","end":""}],
     types: placeholder as Registry['profile.profile.update']['types'],
   },
+  'profile.access_tokens.destroy': {
+    methods: ["POST"],
+    pattern: '/v1/account/logout',
+    tokens: [{"old":"/v1/account/logout","type":0,"val":"v1","end":""},{"old":"/v1/account/logout","type":0,"val":"account","end":""},{"old":"/v1/account/logout","type":0,"val":"logout","end":""}],
+    types: placeholder as Registry['profile.access_tokens.destroy']['types'],
+  },
+  'profile.account_role.update': {
+    methods: ["PUT"],
+    pattern: '/v1/account/role',
+    tokens: [{"old":"/v1/account/role","type":0,"val":"v1","end":""},{"old":"/v1/account/role","type":0,"val":"account","end":""},{"old":"/v1/account/role","type":0,"val":"role","end":""}],
+    types: placeholder as Registry['profile.account_role.update']['types'],
+  },
   'profile.account_quotes.index': {
     methods: ["GET","HEAD"],
     pattern: '/v1/account/quotes',
@@ -77,12 +89,6 @@ const routes = {
     pattern: '/v1/account/orders',
     tokens: [{"old":"/v1/account/orders","type":0,"val":"v1","end":""},{"old":"/v1/account/orders","type":0,"val":"account","end":""},{"old":"/v1/account/orders","type":0,"val":"orders","end":""}],
     types: placeholder as Registry['profile.account_orders.index']['types'],
-  },
-  'profile.access_tokens.destroy': {
-    methods: ["POST"],
-    pattern: '/v1/account/logout',
-    tokens: [{"old":"/v1/account/logout","type":0,"val":"v1","end":""},{"old":"/v1/account/logout","type":0,"val":"account","end":""},{"old":"/v1/account/logout","type":0,"val":"logout","end":""}],
-    types: placeholder as Registry['profile.access_tokens.destroy']['types'],
   },
   'profile.addresses.index': {
     methods: ["GET","HEAD"],
@@ -899,6 +905,18 @@ const routes = {
     pattern: '/v1/admin/vendors/:uuid/reinstate',
     tokens: [{"old":"/v1/admin/vendors/:uuid/reinstate","type":0,"val":"v1","end":""},{"old":"/v1/admin/vendors/:uuid/reinstate","type":0,"val":"admin","end":""},{"old":"/v1/admin/vendors/:uuid/reinstate","type":0,"val":"vendors","end":""},{"old":"/v1/admin/vendors/:uuid/reinstate","type":1,"val":"uuid","end":""},{"old":"/v1/admin/vendors/:uuid/reinstate","type":0,"val":"reinstate","end":""}],
     types: placeholder as Registry['admin.admin_vendors.reinstate']['types'],
+  },
+  'admin.admin_users.suspend': {
+    methods: ["POST"],
+    pattern: '/v1/admin/users/:uuid/suspend',
+    tokens: [{"old":"/v1/admin/users/:uuid/suspend","type":0,"val":"v1","end":""},{"old":"/v1/admin/users/:uuid/suspend","type":0,"val":"admin","end":""},{"old":"/v1/admin/users/:uuid/suspend","type":0,"val":"users","end":""},{"old":"/v1/admin/users/:uuid/suspend","type":1,"val":"uuid","end":""},{"old":"/v1/admin/users/:uuid/suspend","type":0,"val":"suspend","end":""}],
+    types: placeholder as Registry['admin.admin_users.suspend']['types'],
+  },
+  'admin.admin_users.reinstate': {
+    methods: ["POST"],
+    pattern: '/v1/admin/users/:uuid/reinstate',
+    tokens: [{"old":"/v1/admin/users/:uuid/reinstate","type":0,"val":"v1","end":""},{"old":"/v1/admin/users/:uuid/reinstate","type":0,"val":"admin","end":""},{"old":"/v1/admin/users/:uuid/reinstate","type":0,"val":"users","end":""},{"old":"/v1/admin/users/:uuid/reinstate","type":1,"val":"uuid","end":""},{"old":"/v1/admin/users/:uuid/reinstate","type":0,"val":"reinstate","end":""}],
+    types: placeholder as Registry['admin.admin_users.reinstate']['types'],
   },
   'admin.admin_vendor_profiles.show': {
     methods: ["GET","HEAD"],

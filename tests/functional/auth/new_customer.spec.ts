@@ -31,7 +31,6 @@ test.group('Auth | new customer', (group) => {
     })
 
     const user = await User.findByOrFail('email', email)
-    assert.equal(user.role, 'customer')
     assert.equal(user.fullName, 'Jane Doe')
 
     const customer = await Customer.findByOrFail('userId', user.id)

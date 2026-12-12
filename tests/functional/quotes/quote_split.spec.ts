@@ -13,7 +13,7 @@ import Quote from '#models/quote'
 import ServiceableCountry from '#models/serviceable_country'
 import User from '#models/user'
 import Vendor from '#models/vendor'
-import { activeVendorAttributes } from '#tests/helpers/vendors'
+import { activeVendorAttributes, makeAdmin, withRole } from '#tests/helpers/vendors'
 import type { FdmPricingResult } from '#services/fdm_pricing_calculator'
 import { issueGrant } from '#services/project_grant_service'
 import { persistQuote } from '#services/quote_generation_service'
@@ -221,7 +221,6 @@ async function createVendorWithCapability(technology: 'fdm' | 'sla' | 'sls', isP
     uuid: string.uuid(),
     email: `v-${string.uuid()}@test.com`,
     password: 'password123',
-    role: 'vendor',
   })
   const vendor = await Vendor.create({
     uuid: string.uuid(),
@@ -243,9 +242,12 @@ async function signupAndPromote(client: any, role: 'admin' | 'vendor' | 'custome
   response.assertStatus(200)
 
   const user = await User.findByOrFail('email', email)
-  if (role !== 'customer') {
-    user.role = role
-    await user.save()
+  if (role === 'admin') {
+    await makeAdmin(user)
+  }
+  if (role === 'vendor') {
+    await Vendor.create({ uuid: string.uuid(), userId: user.id, ...activeVendorAttributes() })
+    return { session: withRole(response.session(), 'vendor'), user }
   }
 
   return { session: response.session(), user }

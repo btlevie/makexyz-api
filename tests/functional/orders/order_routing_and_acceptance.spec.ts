@@ -15,7 +15,7 @@ import ProjectFile from '#models/project_file'
 import Quote from '#models/quote'
 import User from '#models/user'
 import Vendor from '#models/vendor'
-import { activeVendorAttributes } from '#tests/helpers/vendors'
+import { activeVendorAttributes, withRole } from '#tests/helpers/vendors'
 import { fakePaymentGateway } from '#services/payment_gateway_service'
 import { fakeTaxCalculator } from '#services/tax_calculator_service'
 import { routeNewOrder, escalateExpiredPreferredOrders } from '#services/order_routing_service'
@@ -42,15 +42,14 @@ async function signupVendor(client: any) {
   response.assertStatus(200)
 
   const user = await User.findByOrFail('email', email)
-  user.role = 'vendor'
-  await user.save()
   const vendor = await Vendor.create({
     uuid: string.uuid(),
     userId: user.id,
     ...activeVendorAttributes(),
   })
 
-  return { session: response.session(), user, vendor }
+  // Signed up as a customer, so act as the vendor.
+  return { session: withRole(response.session(), 'vendor'), user, vendor }
 }
 
 async function grantCapability(vendor: Vendor, technology: 'fdm' | 'sla' | 'sls', isPreferred: boolean) {
@@ -166,7 +165,6 @@ test.group('Order routing', (group) => {
       uuid: string.uuid(),
       email: `v-${string.uuid()}@test.com`,
       password: 'password123',
-      role: 'vendor',
     })
     const vendor = await Vendor.create({
       uuid: string.uuid(),
@@ -188,7 +186,6 @@ test.group('Order routing', (group) => {
       uuid: string.uuid(),
       email: `v-${string.uuid()}@test.com`,
       password: 'password123',
-      role: 'vendor',
     })
     const vendor = await Vendor.create({
       uuid: string.uuid(),
@@ -225,7 +222,6 @@ test.group('Order routing', (group) => {
       uuid: string.uuid(),
       email: `v-${string.uuid()}@test.com`,
       password: 'password123',
-      role: 'vendor',
     })
     const vendor = await Vendor.create({
       uuid: string.uuid(),
@@ -243,7 +239,6 @@ test.group('Order routing', (group) => {
       uuid: string.uuid(),
       email: `v-${string.uuid()}@test.com`,
       password: 'password123',
-      role: 'vendor',
     })
     const otherVendor = await Vendor.create({
       uuid: string.uuid(),
@@ -356,7 +351,6 @@ test.group('Vendor order acceptance', (group) => {
       uuid: string.uuid(),
       email: `v-${string.uuid()}@test.com`,
       password: 'password123',
-      role: 'vendor',
     })
     const preferredVendor = await Vendor.create({
       uuid: string.uuid(),
@@ -573,7 +567,6 @@ test.group('Vendor gating by onboarding status', (group) => {
       uuid: string.uuid(),
       email: `v-${string.uuid()}@test.com`,
       password: 'password123',
-      role: 'vendor',
     })
     const vendor = await Vendor.create({
       uuid: string.uuid(),
@@ -616,7 +609,6 @@ test.group('Vendor gating by onboarding status', (group) => {
       uuid: string.uuid(),
       email: `v-${string.uuid()}@test.com`,
       password: 'password123',
-      role: 'vendor',
     })
     const onboarding = await Vendor.create({
       uuid: string.uuid(),
@@ -631,7 +623,6 @@ test.group('Vendor gating by onboarding status', (group) => {
       uuid: string.uuid(),
       email: `v-${string.uuid()}@test.com`,
       password: 'password123',
-      role: 'vendor',
     })
     const active = await Vendor.create({
       uuid: string.uuid(),

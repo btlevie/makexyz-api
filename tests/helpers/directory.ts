@@ -95,7 +95,6 @@ export async function listedVendor(options: ListedVendorOptions = {}): Promise<V
     uuid: string.uuid(),
     email: `vendor-${string.uuid()}@test.com`,
     password: 'password123',
-    role: 'vendor',
   })
   const vendor = await Vendor.create({
     uuid: string.uuid(),

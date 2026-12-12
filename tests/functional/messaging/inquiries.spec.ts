@@ -64,14 +64,15 @@ test.group('Messaging: inquiries', (group) => {
     response.assertBodyContains({ code: 'email_unverified' })
   })
 
-  test('vendors cannot start conversations with customers', async ({ client }) => {
+  test('a session in the vendor role cannot start an inquiry', async ({ client }) => {
     const { session } = await activeVendor(client, 'Vendor One')
     const { vendor: other } = await activeVendor(client, 'Vendor Two')
 
     const response = await startInquiry(client, session, other)
 
+    // Inquiries are a buyer action: switch to the customer role first.
     response.assertStatus(403)
-    response.assertBodyContains({ code: 'not_a_customer' })
+    response.assertBodyContains({ code: 'wrong_role', requiredRole: 'customer' })
   })
 
   test('an inactive vendor does not take inquiries', async ({ client }) => {

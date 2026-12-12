@@ -45,7 +45,7 @@ It also adds prohibited-item detection, which applies to messaging too. The mess
 - `createPayoutForAcceptedOrder` and the payout scheduler.
 - `order_production_service` (start-production and ready-to-ship transitions).
 - `shipment_tracking_service.applyTrackerUpdate`. `easypost_webhooks_controller.findShipment` already falls back to matching on `tracking_code`, so a tracker created only from a vendor-entered tracking number flows through the existing delivery → payout logic.
-- `refund_service.recordRefund` (webhook-side recording only; issuing is new, see section 7), `address_service`, `project_grant_service.isStaff` / `isAdmin`, `audit_events`.
+- `refund_service.recordRefund` (webhook-side recording only; issuing is new, see section 7), `address_service`, `project_grant_service.canReachAnyProject` / `isAdmin`, `audit_events`.
 
 ---
 
@@ -477,7 +477,7 @@ The new tables are all for discovery and ratings. The quote → order → payout
   - `VendorOrdersController`, extended with `tracking` and `cancel`;
   - `QuotesController`, extended with `decline` and a manual branch in `configure`.
 
-  All vendor routes sit under the existing `/v1/vendor` group (auth + `isStaff` vendor check). The authorization check is always *this* vendor's project, quote or order, with a 404 otherwise, matching the codebase's convention of not revealing existence.
+  All vendor routes sit under the existing `/v1/vendor` group (auth + `role('vendor')` gate; `resolveVendor` returns the vendor record). The authorization check is always *this* vendor's project, quote or order, with a 404 otherwise, matching the codebase's convention of not revealing existence.
 - **Validators:** `manualQuoteValidator` (lines: description 1–500 chars, quantity 1–100,000, unit price ≥ 0 decimal string with ≤ 2 dp, `line_kind`, optional `projectFileUuid` / `materialId`; expiry 1–90 days), `vendorProfileValidator`, `vendorTrackingValidator`.
 - **Transformers:** `PublicVendorProfileTransformer`; a `ManualQuoteTransformer` (the vendor's view, including the commission and expected payout); `QuoteTransformer` extended with the customer-facing fields. The customer never sees the commission.
 - **Jobs:** `ExpireManualQuotes` (hourly), `CaptureManualOrders` (hourly retry), `FlagUnconfirmedDeliveries` (daily), `SendRatingRequests` (daily), `RecomputeVendorResponseStats` (daily), `RefreshPlaceCoordinates` (daily; one row per city in use, within the 30-day limit), `RefreshPlaceIds` (monthly; IDs older than 12 months, free), `ScoreCityPages` (weekly), `LocationCandidatesDigest` (weekly), `PurgeSearchEventCoordinates` (daily). Two ace commands handle the one-off imports: `legacy:import-vendor-ratings` and `legacy:import-service-locations`.
@@ -590,7 +590,7 @@ Where the build differs from the plan text above:
   - Manual files use a new status, `stored` (never sliced).
   - `project_files.message_attachment_id` records which attachment a file was copied from. It's unique per project, so copying the same attachment again is a no-op.
 - **What can be copied.** Only attachments with status `clean` (not `review`), sent on a delivered message in that same thread. The thread must be open: a declined, blocked or closed inquiry can't become a project.
-- **Staff access.** `isStaff` lets every active vendor reach any project, which suits the white-label instant-quote pool. For a manual project, staff access (`project_grant_service.ts` `staffCanReach`) is now limited to admins and the project's own vendor. It covers project files, quotes, checkout and the order endpoints.
+- **Vendor access.** `canReachAnyProject` lets every active vendor (in the vendor role) reach any project, which suits the white-label instant-quote pool. For a manual project, access (`project_grant_service.ts` `canReachProject`) is limited to admins and the project's own vendor, and never a vendor's own customer account's project. It covers project files, quotes, checkout and the order endpoints.
 - **Instant-quote endpoints refuse manual projects** with a 409: uploading into one, changing a file's technology, material or colour, auto-quoting, and email capture.
 - No system message is posted when a project is created. The customer first hears about it from Step 3's `quote_ref` message.
 

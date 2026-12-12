@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'Switch Role'
+method: PUT
+url: '{{base_url}}/account/role'
+order: 10000
+description: 'Switches the session''s active role. A session acts as a customer or a vendor, one at a time; vendor routes need the vendor role and the account''s own quotes, orders, addresses, inquiries and ratings need the customer role (403 wrong_role otherwise). 403 role_not_available without a vendor record.'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "role": "vendor"
+    }

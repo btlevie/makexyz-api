@@ -11,6 +11,7 @@ import { readGrant } from '#services/project_grant_service'
 import { claimProject, GuestClaimNotAllowedError } from '#services/customer_claim_service'
 import { sendGuestClaimEmail } from '#services/guest_claim_service'
 import { sendVerificationEmail } from '#services/email_verification_service'
+import { setActiveRole } from '#services/identity_service'
 
 export default class NewCustomerController {
   /**
@@ -32,7 +33,6 @@ export default class NewCustomerController {
       email,
       fullName: `${firstName} ${lastName}`,
       password: password,
-      role: 'customer',
       uuid: string.uuid(),
     })
 
@@ -41,6 +41,7 @@ export default class NewCustomerController {
       { userId: user.id, firstName, lastName, uuid: string.uuid() }
     )
     await auth.use('web').login(user)
+    await setActiveRole(ctx, 'customer')
 
     await this.claimGrantedProject(ctx, customer)
     await sendGuestClaimEmail(user)

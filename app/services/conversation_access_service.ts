@@ -14,13 +14,14 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import Conversation from '#models/conversation'
 import ConversationParticipant from '#models/conversation_participant'
-import Customer from '#models/customer'
+import type Customer from '#models/customer'
 import Order from '#models/order'
 import type Vendor from '#models/vendor'
-import { resolveVendor } from '#services/vendor_onboarding_service'
+import { activeRole, loadIdentity, resolveIsAdmin } from '#services/identity_service'
+import { VETTED_VENDOR_STATUSES } from '#services/project_grant_service'
 
 /** Vendor statuses that can use messaging - a suspended vendor still finishes live orders. */
-const MESSAGING_VENDOR_STATUSES: Vendor['status'][] = ['active', 'suspended']
+const MESSAGING_VENDOR_STATUSES: Vendor['status'][] = VETTED_VENDOR_STATUSES
 
 export type Viewer =
   | { kind: 'customer'; customer: Customer }
@@ -34,26 +35,28 @@ export interface ConversationAccess {
   participant: ConversationParticipant | null
 }
 
-/** The caller as a messaging principal, or null if they have no messaging access at all. */
+/**
+ * The caller as a messaging principal, or null if they have no messaging
+ * access at all. Admins (an active admins record) view everything read-only,
+ * whatever their active role. Everyone else is the principal of the
+ * session's active role (identity_service.ts) - a user who is both customer
+ * and vendor sees one inbox at a time, switching roles to see the other.
+ */
 export async function resolveViewer(ctx: HttpContext): Promise<Viewer | null> {
-  const user = ctx.auth.user
-  if (!user) {
+  if (!ctx.auth.user) {
     return null
   }
-  if (user.role === 'admin') {
+  if (await resolveIsAdmin(ctx)) {
     return { kind: 'admin' }
   }
-  if (user.role === 'customer') {
-    const customer = await Customer.findBy('userId', user.id)
-    return customer ? { kind: 'customer', customer } : null
-  }
-  if (user.role === 'vendor') {
-    const vendor = await resolveVendor(ctx)
+  const role = await activeRole(ctx)
+  const { customer, vendor } = await loadIdentity(ctx)
+  if (role === 'vendor') {
     return vendor && MESSAGING_VENDOR_STATUSES.includes(vendor.status)
       ? { kind: 'vendor', vendor }
       : null
   }
-  return null
+  return customer ? { kind: 'customer', customer } : null
 }
 
 /** Whether a vendor may currently see this conversation (see the module comment). */

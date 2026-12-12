@@ -22,10 +22,10 @@ import ProjectFile from '#models/project_file'
 import { enqueueSlicingJob } from '#services/sqs_service'
 import { previewKeyFor } from '#services/project_file_preview'
 import {
-  isStaff,
+  canReachAnyProject,
   issueGrant,
   resolveProject,
-  resolveProjectAsStaffOrOwner,
+  resolveProjectAsAdminVendorOrOwner,
   resolveProjectFile,
 } from '#services/project_grant_service'
 import { autoQuoteProjectIfReady } from '#services/auto_quote_service'
@@ -44,6 +44,7 @@ import {
   resolveDefaultColor,
   resolveDefaultMaterial,
 } from '#services/material_service'
+import { resolveIsAdmin } from '#services/identity_service'
 
 /**
  * Manual projects' files are copied in by their vendor from the inquiry
@@ -185,7 +186,9 @@ export default class ProjectFilesController {
     // Staff may override a checkout/quote lock to correct a mistake, but
     // never an order already in production (lock.overridable === false) -
     // past that point a technology change is a new order, not a correction.
-    const canOverrideLock = (await isStaff(ctx)) && lock?.overridable !== false
+    const canOverrideLock = (await canReachAnyProject(ctx)) && lock?.overridable !== false
+    // Who overrode it, for the audit trail: an admin, or a vendor acting as one.
+    const overriddenByRole = (await resolveIsAdmin(ctx)) ? 'admin' : 'vendor'
 
     if (lock && !canOverrideLock) {
       return response.conflict({
@@ -242,7 +245,7 @@ export default class ProjectFilesController {
         await recalculatePendingPayoutsForProjectFile(projectFile.id, trx)
 
         // Only when a lock was actually overridden - an ordinary pre-checkout
-        // change is not an exception worth recording. Overriding requires staff,
+        // change is not an exception worth recording. Overriding requires an admin or vendor,
         // so auth.user is always present here.
         if (lock) {
           await AuditEvent.create(
@@ -256,7 +259,7 @@ export default class ProjectFilesController {
                 projectFileUuid: projectFile.uuid,
                 from: previousTechnology,
                 to: technology,
-                overriddenByRole: auth.user!.role,
+                overriddenByRole,
                 lockReason: lock.reason,
                 lockDescription: lock.description,
               },
@@ -352,7 +355,8 @@ export default class ProjectFilesController {
     }
 
     const lock = await findTechnologyLock(projectFile)
-    const canOverrideLock = await isStaff(ctx)
+    const canOverrideLock = await canReachAnyProject(ctx)
+    const overriddenByRole = (await resolveIsAdmin(ctx)) ? 'admin' : 'vendor'
 
     if (lock && !canOverrideLock) {
       return response.conflict({
@@ -394,7 +398,7 @@ export default class ProjectFilesController {
         await recalculatePendingPayoutsForProjectFile(projectFile.id, trx)
 
         // Only when a lock was actually overridden - an ordinary pre-checkout
-        // change is not an exception worth recording. Overriding requires staff,
+        // change is not an exception worth recording. Overriding requires an admin or vendor,
         // so auth.user is always present here.
         if (lock) {
           await AuditEvent.create(
@@ -408,7 +412,7 @@ export default class ProjectFilesController {
                 projectFileUuid: projectFile.uuid,
                 from: oldMaterial?.uuid ?? null,
                 to: newMaterial.uuid,
-                overriddenByRole: auth.user!.role,
+                overriddenByRole,
                 lockReason: lock.reason,
                 lockDescription: lock.description,
               },
@@ -433,7 +437,7 @@ export default class ProjectFilesController {
 
   /**
    * Removes a part from an instant quote before checkout. Public, same
-   * grant/customer/staff authorization as the other file endpoints.
+   * grant/customer/admin/vendor authorization as the other file endpoints.
    *
    * The quote is repriced without the part straight away (a new revision), or
    * retired when nothing priceable is left. Removing the last file cancels the
@@ -457,7 +461,7 @@ export default class ProjectFilesController {
     }
 
     const lock = await findTechnologyLock(projectFile)
-    if (lock && !(lock.overridable && (await isStaff(ctx)))) {
+    if (lock && !(lock.overridable && (await canReachAnyProject(ctx)))) {
       return response.conflict({
         error: `This part can no longer be removed because ${lock.description}`,
       })
@@ -516,11 +520,11 @@ export default class ProjectFilesController {
   /**
    * Every part on a project, oldest first - how the quote page finds its parts
    * on any device, including from an emailed quote link. Same access as the
-   * quote routes (grant, owning customer, or staff).
+   * quote routes (grant, owning customer, admin or vendor).
    */
   async index(ctx: HttpContext) {
     const { params, response, serialize } = ctx
-    const project = await resolveProjectAsStaffOrOwner(ctx, params.projectUuid)
+    const project = await resolveProjectAsAdminVendorOrOwner(ctx, params.projectUuid)
     if (!project) {
       return response.notFound({ error: 'Project not found' })
     }

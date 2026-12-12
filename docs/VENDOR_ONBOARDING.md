@@ -17,21 +17,27 @@ A vendor only works if a set of records exist around it:
 * **A payout rate for every material they'll make.** Also required to accept an order.
 * **Business records:** a business address, a signed vendor agreement, and tax forms.
 
-Without a gate, a half-set-up vendor would still count as "capable". That makes quotes look fulfillable and pushes orders into the preferred window for a vendor who can't actually accept them. Onboarding collects everything up front, and **only active vendors with approved capabilities count** for routing, acceptance, and staff project access.
+Without a gate, a half-set-up vendor would still count as "capable". That makes quotes look fulfillable and pushes orders into the preferred window for a vendor who can't actually accept them. Onboarding collects everything up front, and **only active vendors with approved capabilities count** for routing, acceptance, and vendor project access.
 
 ## Who does what
 
 | Actor | Does |
 |---|---|
 | Admin | Invites the vendor. Reviews the submission: approves capabilities, verifies tax forms, sets payout rates. Activates, suspends, and reinstates. |
-| Vendor | Accepts the invitation (chooses a password). Fills in the profile, business address, capabilities, agreement, tax forms, and payout method. Submits for review. |
+| Vendor | Accepts the invitation (chooses a password, or signs in to an existing account). Fills in the profile, business address, capabilities, agreement, tax forms, and payout method. Submits for review. |
 
 ## Two separate stages
 
-1. **Invitation** (`invitations` table). There is no user account yet. The invitee proves they received the link and chooses a password. Accepting creates the `users` row **and** the `vendors` row in one transaction. The link was emailed to that address, so the new user starts with `email_verified_at` set: no separate email verification is needed.
+1. **Invitation** (`invitations` table). The invitee proves they received the link. Accepting creates the `vendors` row (or, for an admin invite, the `admins` row) in one transaction:
+   * **No account with that email yet:** the invitee chooses a password, and accepting creates the `users` row too.
+   * **An existing account** (for example a customer who also wants to sell): the invitee must be **signed in as that account**. The record is attached to it and no password is set or changed. The signed link proves the mailbox; the session proves the account.
+
+   The link was emailed to that address, so the user's `email_verified_at` is set if it wasn't already: no separate email verification is needed.
 2. **Vendor onboarding** (`vendors.status`). The account exists and is logged in. The vendor completes their checklist, then an admin reviews and activates.
 
-There is no half-created user: `users.password` is never null, because the user doesn't exist until the invitee chooses one.
+There is no half-created user: `users.password` is never null, because a new user doesn't exist until the invitee chooses one.
+
+**Identity comes from records, not a role column.** A user is a customer if they have a `customers` row, a vendor if they have a `vendors` row (one user can be both), and an admin if they have an active `admins` row (`app/services/identity_service.ts`). A user never fulfils their own order: see "Same person on both sides".
 
 ---
 
@@ -95,11 +101,15 @@ Every upload is a new row, and the **latest row is the current document**. Re-up
 
 1. The admin shares `${ACCOUNT_INVITE_URL}?link=<url-encoded signed API path>`. Once mail exists, this link goes in an email instead.
 2. The page reads `link` and **GETs it as-is** against the API: `GET /v1/auth/invitations/:uuid?signature=…` (the expiry is sealed inside the signature).
-   * `200`: prefill the form. `email` is read-only and `role` is shown for context. Keep `data.acceptUrl`.
+   * `200`: prefill the form. `email` is read-only and `role` is shown for context. Keep `data.acceptUrl`. If `data.existingAccount` is `true`, the email already has an account: show "sign in to accept" instead of the password form.
    * `403`: the link is invalid or tampered with ("This link is invalid").
    * `410`: `reason` is `expired`, `revoked`, or `accepted` ("ask MakeXYZ for a new invite" / "already set up, log in").
-3. On submit, **POST to `data.acceptUrl` exactly as given**, with `{ fullName?, password, passwordConfirmation }`. `acceptUrl` is separately signed and valid for 1 hour, so a page left open longer than that must re-fetch step 2.
-4. On `200`, the user is logged in (web session cookie). Route them using the rules below.
+3. On submit, **POST to `data.acceptUrl` exactly as given**:
+   * new account: `{ fullName?, password, passwordConfirmation }`;
+   * existing account: `{}`, sent with the signed-in session. `401 { code: 'sign_in_required' }` means sign them in first and retry; `403` means they're signed in as a different account; `403 { code: 'account_suspended' }` means the account is suspended.
+
+   `acceptUrl` is separately signed and valid for 1 hour, so a page left open longer than that must re-fetch step 2.
+4. On `200`, the user is logged in (web session cookie); a vendor invite puts the session in the **vendor** role. Route them using the rules below.
 
 The frontend never builds or edits these URLs. It only passes along what the server produced.
 
@@ -111,7 +121,15 @@ The frontend never builds or edits these URLs. It only passes along what the ser
 "vendor": { "uuid": "…", "status": "onboarding", "onboardingComplete": false }
 ```
 
-`vendor` is `null` for non-vendor users.
+`vendor` is `null` for users with no vendor record. The user also carries:
+
+* `availableRoles`: one role per record. `['customer', 'vendor']` with both a customer and a vendor record; `['vendor']` with only a vendor record; otherwise `['customer']`. Show a role switcher only when there are two.
+* `activeRole`: the role this session acts in (`customer` or `vendor`). A session acts in **one role at a time**. Login picks `vendor` for a vendor with no customer record and `customer` otherwise; `POST /v1/auth/login` takes an optional `role` to land straight in one. Switch with `PUT /v1/account/role` `{ role }` (`403 { code: 'role_not_available' }` without the record).
+
+A vendor-only account gets its customer side by **linking orders it placed under its email** (as a guest checkout): `POST /v1/account/guest-claims` emails a signed link, and confirming it (`POST` the signed path, signed in) creates the customer record and moves those orders over. Both work in either role. After that the account has both records, and the switcher appears.
+* `suspended`: the whole account is suspended (see "Suspended vendors").
+
+Vendor routes (`/v1/vendor/*`) need the vendor role, and the customer's own routes (`/v1/account/quotes|orders|addresses`, inquiries, ratings) need the customer role. The wrong role gets `403 { code: 'wrong_role', requiredRole }`: offer to switch. Conversations list the active role's threads only.
 
 | `vendor.status` | `onboardingComplete` | Send the user to |
 |---|---|---|
@@ -176,14 +194,14 @@ All responses use the standard `{ data: … }` envelope. Auth values:
 
 | Method & path | Auth | Body | Response | Errors |
 |---|---|---|---|---|
-| `GET /v1/auth/invitations/:uuid` | signed | – | `{ invitation: { uuid, email, role, expiresAt }, acceptUrl }` | `403` bad signature, `404`, `410 { reason }` |
-| `POST /v1/auth/invitations/:uuid/accept` | signed | `{ fullName?, password, passwordConfirmation }` | `{ user }`, and logged in | `403`, `404`, `410 { reason }`, `409` email now in use, `422` validation |
+| `GET /v1/auth/invitations/:uuid` | signed | – | `{ invitation: { uuid, email, role, expiresAt }, acceptUrl, existingAccount }` | `403` bad signature, `404`, `410 { reason }` |
+| `POST /v1/auth/invitations/:uuid/accept` | signed (+ session for an existing account) | new account: `{ fullName?, password, passwordConfirmation }`; existing account: `{}` | `{ user }`, and logged in | `401 { code: 'sign_in_required' }`, `403` bad signature / wrong account / `account_suspended`, `404`, `410 { reason }`, `409` the account already has the record, `422` validation (a new account needs a password) |
 
 ## Invitations (admin)
 
 | Method & path | Body / query | Response | Errors |
 |---|---|---|---|
-| `POST /v1/admin/invitations` | `{ email, role: 'vendor' \| 'admin' }` | `{ invitation, inviteUrl }` | `409 { error, existingRole, vendorUuid? }`, `422` |
+| `POST /v1/admin/invitations` | `{ email, role: 'vendor' \| 'admin' }` | `{ invitation, inviteUrl, existingAccount }` | `409 { error, vendorUuid }` the account already has the record, `422` |
 | `GET /v1/admin/invitations` | `?status=pending\|accepted\|revoked\|expired` | `[invitation]` | – |
 | `POST /v1/admin/invitations/:uuid/resend` | – | `{ invitation, inviteUrl }` | `404`, `409` already accepted/revoked |
 | `POST /v1/admin/invitations/:uuid/revoke` | – | `invitation` | `404`, `409` already accepted/revoked (a pending or expired invite can be revoked) |
@@ -235,6 +253,10 @@ Every endpoint returns the **onboarding payload**:
 | `POST /v1/admin/vendors/:uuid/activate` | – | `vendor` | `409` not `pending_review`, `422 { checklist, adminChecklist }` |
 | `POST /v1/admin/vendors/:uuid/suspend` | `{ reason }` | `vendor` | `409` not `active` |
 | `POST /v1/admin/vendors/:uuid/reinstate` | – | `vendor` | `409` not `suspended` |
+| `POST /v1/admin/users/:uuid/suspend` | `{ reason }` | `{ uuid, email, fullName, suspendedAt, suspensionReason, customerUuid, vendor, isAdmin }` | `404`, `409` already suspended |
+| `POST /v1/admin/users/:uuid/reinstate` | – | same | `404`, `409` not suspended |
+
+Suspension is **account-wide** (`app/services/account_suspension_service.ts`): suspending a vendor suspends its user, and suspending a user suspends their vendor record too. The user endpoints are for accounts with no vendor record.
 
 **Reused, unchanged:** `GET/PUT /v1/admin/vendors/:uuid/payout-rates` and `PATCH /v1/admin/vendors/:uuid` (payout hold days).
 
@@ -294,24 +316,27 @@ Emails are compared case-insensitively (stored trimmed and lowercased).
 
 | Existing | Result |
 |---|---|
-| A user with another role (`customer`, `admin`) | `409`, naming `existingRole`. One user has one role, so the vendor is invited on a separate business email. The existing account is never converted. |
-| A user with role `vendor` | `409` "already a vendor" (with `vendorUuid` when a vendor record exists) |
+| An account without the record being invited for (e.g. a customer, for a vendor invite) | Invited. On accept, the record is attached to that account (the invitee signs in; no password). The admin response says `existingAccount: true`. |
+| An account that already has a vendor record (vendor invite) | `409` "already a vendor", with `vendorUuid` |
+| An account that already has an active admin record (admin invite) | `409` "already an admin". A revoked admin record is reactivated on accept instead. |
 | A pending invite for the same email and role | Returns the existing invite with a fresh link (same as resend) |
 
-Accept re-checks the email inside its transaction. If someone signed up with that email in the meantime, accept returns `409` and nothing is created. Guest-checkout `customers` rows (no user) never conflict.
+Accept re-checks the email inside its transaction. If someone signed up with that email in the meantime, accept needs them signed in as that account (`401 sign_in_required` otherwise); if the account has meanwhile been given the record, accept returns `409` and nothing is created. Guest-checkout `customers` rows (no user) never conflict.
 
 ## Invitation links
 
 * **Signed** with AdonisJS signed URLs (`signedUrlFor`, purpose `invitation`), valid for **7 days**. The signature covers the path and query, so a signature for the show URL can't be reused on the accept URL.
 * **Single-use and revocable** because state lives in the invitation row, not the signature. Both endpoints refuse unless the row is pending: not accepted, not revoked, and `expires_at` in the future.
 * **Resend** pushes `expires_at` out another 7 days and returns a new link. Earlier links for the same invite keep working until they expire, since they all point to the same pending row.
-* **Role and email come from the row**, never from the request. The accept body only carries the name and password.
+* **Role and email come from the row**, never from the request. The accept body only carries the name and password (for a new account).
 * The link carries **no email or other personal data**, only the invite uuid and signature.
 
 ## Suspended vendors
 
+Suspension is account-wide: the vendor's user is suspended too (`users.suspended_at`), so switching to the customer role doesn't get around it. In the customer role a suspended account can't pay, create quotes, start inquiries or claim guest orders (`403 { code: 'account_suspended' }`). Messaging restrictions and suspensions also follow the user across both of their records.
+
 * Can't accept new orders, and don't count for routing or quote fulfillability.
-* **Can** still work on orders they already accepted: production updates, ready-to-ship, shipping labels. They keep staff access to projects so they can.
+* **Can** still work on orders they already accepted: production updates, ready-to-ship, shipping labels. They keep project access so they can.
 * Their payouts keep flowing for work already done.
 * Onboarding edits (profile, capabilities) are blocked until they're reinstated.
 * They keep messaging access to their conversations, so they can finish accepted orders. They stop receiving new inquiries, since inquiries go only to **active** vendors.
@@ -334,8 +359,9 @@ Accept re-checks the email inside its transaction. If someone signed up with tha
 | Quote fulfillable / order routable | `order_routing_service.ts` `hasAnyCapableVendor` | Some **active** vendor has an **approved** capability for every required technology |
 | Preferred routing window | `hasFullyPreferredVendor` | Same, plus `is_preferred` |
 | Can this vendor accept this order | `vendorCanAcceptOrder` + `acceptOrder` | Vendor is **active**, on the **current agreement version**, capabilities **approved** (and preferred during the preferred window), payout method ready, and a payout rate for every item's material |
-| Staff project access | `project_grant_service.ts` `isStaff` | Admins always. Vendors only when **active or suspended**. |
-| Messaging access | `conversation_access_service.ts` `resolveViewer` | Vendors only when **active or suspended**, and only in their own conversations (an order thread only while the order is still theirs) |
+| Project access beyond the owner | `project_grant_service.ts` `canReachAnyProject` / `canReachProject` (`isVendor`) | Admins always. Vendors only in the **vendor role** and when **active or suspended**, never on their own customer account's projects, and for a manual project only its own vendor. |
+| Messaging access | `conversation_access_service.ts` `resolveViewer` | Vendors only in the **vendor role** and when **active or suspended**, and only in their own conversations (an order thread only while the order is still theirs) |
+| Same person on both sides | `identity_service.ts` `isSameParty` | A vendor never accepts, is paid for, quotes, or rates an order of their own customer account (including a guest checkout under the vendor user's email), and can't open an inquiry with themselves |
 | Receiving new inquiries | `conversation_service.ts` `createInquiry` | Vendor is **listed** (the next row) |
 | Directory listing (search, public profile) | `Vendor#isListed` and `vendor_profile_service.ts` `whereListed` | Vendor is **active**, `acceptingInquiries` is on, the profile is **published** (slug set), and its text is **approved**. A suspended vendor disappears from the directory. |
 
@@ -399,7 +425,9 @@ Mail isn't configured yet. Each email below is marked with `// TODO(mail):` at t
 | Checklists, status transitions, capability/tax review | `app/services/vendor_onboarding_service.ts` |
 | Routing / fulfillability gates | `app/services/order_routing_service.ts` |
 | Acceptance gate | `app/services/order_acceptance_service.ts` |
-| Staff project access | `app/services/project_grant_service.ts` (`isStaff`) |
+| Project access, admin check | `app/services/project_grant_service.ts` (`isVendor`, `canReachAnyProject`, `canReachProject`, `isAdmin`) |
+| Who a user is (customer, vendor, admin), active role, same-party rule | `app/services/identity_service.ts` |
+| Account-wide suspension | `app/services/account_suspension_service.ts` |
 | Messaging access and inquiries | `app/services/conversation_access_service.ts`, `app/services/conversation_service.ts` |
 | Public profile, listing rule, profile moderation | `app/services/vendor_profile_service.ts`, `app/services/content_moderation_service.ts` |
 | Profile images | `app/services/vendor_image_service.ts`, `app/services/image_moderator.ts` |

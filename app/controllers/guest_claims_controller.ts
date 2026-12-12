@@ -4,6 +4,7 @@ import Customer from '#models/customer'
 import { GuestClaimNotAllowedError, mergeGuestCustomer } from '#services/customer_claim_service'
 import { GUEST_CLAIM_SIGNATURE_PURPOSE, sendGuestClaimEmail } from '#services/guest_claim_service'
 import { normalizeEmail } from '#services/invitation_service'
+import { AccountSuspendedError, forgetIdentity } from '#services/identity_service'
 
 /**
  * Linking a signed-in customer's earlier guest quotes/orders to their account,
@@ -16,8 +17,9 @@ export default class GuestClaimsController {
    * the response never reveals whether that email has guest history.
    */
   async store({ auth, response, serialize }: HttpContext) {
+    // Either role (start/routes.ts) - any account may hold guest history.
     const user = auth.getUserOrFail()
-    if (user.role === 'customer') {
+    if (!user.isSuspended) {
       await sendGuestClaimEmail(user)
     }
 
@@ -33,13 +35,20 @@ export default class GuestClaimsController {
    * issued to - so a link opened in someone else's browser can't move a
    * victim's orders into an attacker's account.
    */
-  async confirm({ auth, params, request, response, serialize }: HttpContext) {
+  async confirm(ctx: HttpContext) {
+    const { auth, params, request, response, serialize } = ctx
     const user = auth.getUserOrFail()
     if (!request.hasValidSignature(GUEST_CLAIM_SIGNATURE_PURPOSE)) {
       return response.forbidden({ error: 'This link is invalid or has expired' })
     }
-    if (params.userUuid !== user.uuid || user.role !== 'customer') {
+    if (params.userUuid !== user.uuid) {
       return response.forbidden({ error: 'This link belongs to a different account' })
+    }
+    if (user.isSuspended) {
+      return response.forbidden({
+        error: new AccountSuspendedError().message,
+        code: 'account_suspended',
+      })
     }
 
     const guest = await Customer.findBy('uuid', params.customerUuid)
@@ -54,6 +63,7 @@ export default class GuestClaimsController {
       { userId: user.id },
       { userId: user.id, uuid: string.uuid() }
     )
+    forgetIdentity(ctx)
 
     try {
       const result = await mergeGuestCustomer(guest, customer)

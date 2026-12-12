@@ -6,18 +6,27 @@ import {
   acceptInvitation,
   EmailInUseError,
   findPendingInvitation,
+  findUserByEmail,
   INVITATION_SIGNATURE_PURPOSE,
   InvitationNotFoundError,
   InvitationNotPendingError,
+  InvitationPasswordRequiredError,
+  InvitationSignInRequiredError,
+  InvitationWrongAccountError,
   signedAcceptPath,
 } from '#services/invitation_service'
+import { AccountSuspendedError, forgetIdentity, setActiveRole } from '#services/identity_service'
 
 /**
  * The invitee's side of an invitation - public, authorized by the signed URL
  * the admin shared (see invitation_service.ts and docs/VENDOR_ONBOARDING.md).
  */
 export default class InvitationsController {
-  /** Prefills the invite page: email (read-only), role, and the signed URL to accept at. */
+  /**
+   * Prefills the invite page: email (read-only), role, the signed URL to
+   * accept at, and whether the email already has an account (then the page
+   * asks them to sign in and accept, rather than choose a password).
+   */
   async show({ request, params, response, serialize }: HttpContext) {
     if (!request.hasValidSignature(INVITATION_SIGNATURE_PURPOSE)) {
       return response.forbidden({ error: 'This invitation link is invalid or has expired' })
@@ -25,8 +34,13 @@ export default class InvitationsController {
 
     try {
       const invitation = await findPendingInvitation(params.uuid)
+      const existingAccount = !!(await findUserByEmail(invitation.email))
       return await serialize(
-        PublicInvitationTransformer.transform(invitation, signedAcceptPath(invitation))
+        PublicInvitationTransformer.transform(
+          invitation,
+          signedAcceptPath(invitation),
+          existingAccount
+        )
       )
     } catch (error) {
       return this.handleError(error, response)
@@ -34,11 +48,14 @@ export default class InvitationsController {
   }
 
   /**
-   * Creates the account (email and role from the invitation, never the
-   * request) and logs the new user in on the web guard, same as
-   * AccessTokensController#store.
+   * Accepts the invitation (what it's for comes from the invitation, never
+   * the request). A new invitee's account is created and logged in on the web
+   * guard, same as AccessTokensController#store; an existing account must
+   * already be signed in, and gets the record attached. A vendor invite
+   * starts the session in the vendor role.
    */
-  async accept({ request, params, response, serialize, auth }: HttpContext) {
+  async accept(ctx: HttpContext) {
+    const { request, params, response, serialize, auth } = ctx
     if (!request.hasValidSignature(INVITATION_SIGNATURE_PURPOSE)) {
       return response.forbidden({ error: 'This invitation link is invalid or has expired' })
     }
@@ -46,9 +63,23 @@ export default class InvitationsController {
     const { fullName, password } = await request.validateUsing(acceptInvitationValidator)
 
     try {
-      const { user } = await acceptInvitation(params.uuid, { fullName, password })
-      await auth.use('web').login(user)
-      return await serialize({ user: UserTransformer.transform(user) })
+      const { user, vendor, existingAccount } = await acceptInvitation(
+        params.uuid,
+        { fullName, password },
+        auth.user ?? null
+      )
+      if (!existingAccount) {
+        await auth.use('web').login(user)
+      }
+      forgetIdentity(ctx)
+      // A vendor invite lands in the vendor role; an admin invite leaves an
+      // existing session's role alone (admin isn't a role).
+      if (vendor) {
+        await setActiveRole(ctx, 'vendor')
+      } else if (!existingAccount) {
+        await setActiveRole(ctx)
+      }
+      return await serialize({ user: UserTransformer.transform(user, ctx) })
     } catch (error) {
       return this.handleError(error, response)
     }
@@ -62,7 +93,19 @@ export default class InvitationsController {
       return response.gone({ error: error.message, reason: error.status })
     }
     if (error instanceof EmailInUseError) {
-      return response.conflict({ error: 'An account with this email already exists' })
+      return response.conflict({ error: error.message })
+    }
+    if (error instanceof InvitationSignInRequiredError) {
+      return response.unauthorized({ error: error.message, code: error.code })
+    }
+    if (error instanceof InvitationWrongAccountError) {
+      return response.forbidden({ error: error.message })
+    }
+    if (error instanceof AccountSuspendedError) {
+      return response.forbidden({ error: error.message, code: error.code })
+    }
+    if (error instanceof InvitationPasswordRequiredError) {
+      return response.unprocessableEntity({ error: error.message })
     }
     throw error
   }

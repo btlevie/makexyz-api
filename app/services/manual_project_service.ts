@@ -32,6 +32,7 @@ import Project from '#models/project'
 import ProjectFile from '#models/project_file'
 import QuoteItem from '#models/quote_item'
 import type Vendor from '#models/vendor'
+import { isSameParty } from '#services/identity_service'
 
 /** Up to this many files copied in one request. */
 export const MAX_FILES_PER_REQUEST = 20
@@ -211,6 +212,10 @@ export async function createManualProject(
   }
   if (!conversation.customerId) {
     throw new ManualProjectError('This conversation has no customer.', 409)
+  }
+  // Nobody quotes (and so gets paid by) themselves - identity_service.ts#isSameParty.
+  if (await isSameParty({ customerId: conversation.customerId, vendor })) {
+    throw new ManualProjectError("You can't start a project for your own customer account.", 409)
   }
 
   const attachments = await copyableAttachments(conversation, input.attachmentUuids ?? [])

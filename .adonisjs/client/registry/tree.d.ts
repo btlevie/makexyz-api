@@ -25,14 +25,17 @@ export interface ApiDefinition {
       show: typeof routes['profile.profile.show']
       update: typeof routes['profile.profile.update']
     }
+    accessTokens: {
+      destroy: typeof routes['profile.access_tokens.destroy']
+    }
+    accountRole: {
+      update: typeof routes['profile.account_role.update']
+    }
     accountQuotes: {
       index: typeof routes['profile.account_quotes.index']
     }
     accountOrders: {
       index: typeof routes['profile.account_orders.index']
-    }
-    accessTokens: {
-      destroy: typeof routes['profile.access_tokens.destroy']
     }
     addresses: {
       index: typeof routes['profile.addresses.index']
@@ -255,6 +258,10 @@ export interface ApiDefinition {
       activate: typeof routes['admin.admin_vendors.activate']
       suspend: typeof routes['admin.admin_vendors.suspend']
       reinstate: typeof routes['admin.admin_vendors.reinstate']
+    }
+    adminUsers: {
+      suspend: typeof routes['admin.admin_users.suspend']
+      reinstate: typeof routes['admin.admin_users.reinstate']
     }
     adminVendorProfiles: {
       show: typeof routes['admin.admin_vendor_profiles.show']

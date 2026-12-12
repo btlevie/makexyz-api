@@ -16,7 +16,7 @@ import Quote from '#models/quote'
 import User from '#models/user'
 import Vendor from '#models/vendor'
 import { issueGrant } from '#services/project_grant_service'
-import { activeVendorAttributes } from '#tests/helpers/vendors'
+import { activeVendorAttributes, makeAdmin, withRole } from '#tests/helpers/vendors'
 
 async function signup(client: any) {
   const email = `tech-${string.uuid()}@test.com`
@@ -35,15 +35,17 @@ async function signup(client: any) {
 }
 
 /**
- * A vendor only gets staff access once onboarded (isStaff checks the Vendor
+ * A vendor only gets staff access once onboarded (canReachAnyProject checks the Vendor
  * record's status), so a promoted vendor gets an active Vendor record too.
  */
-async function promote(user: User, role: 'admin' | 'vendor') {
-  user.role = role
-  await user.save()
-  if (role === 'vendor') {
-    await Vendor.create({ uuid: string.uuid(), userId: user.id, ...activeVendorAttributes() })
+async function promote(staff: { user: User; session: any }, role: 'admin' | 'vendor') {
+  if (role === 'admin') {
+    await makeAdmin(staff.user)
+    return
   }
+  await Vendor.create({ uuid: string.uuid(), userId: staff.user.id, ...activeVendorAttributes() })
+  // A signed-up user is also a customer - act as the vendor.
+  staff.session = withRole(staff.session, 'vendor')
 }
 
 /**
@@ -477,7 +479,7 @@ test.group('Projects | change file technology | locks', (group) => {
     assert,
   }) => {
     const staff = await signup(client)
-    await promote(staff.user, 'admin')
+    await promote(staff, 'admin')
 
     const { project, projectFile } = await createSlicedFdmFile()
     await createOrderForProject(project, 'in_progress')
@@ -539,7 +541,7 @@ test.group('Projects | change file technology | locks', (group) => {
       assert,
     }) => {
       const staff = await signup(client)
-      await promote(staff.user, role)
+      await promote(staff, role)
 
       const { project, projectFile } = await createSlicedFdmFile()
       await CheckoutSession.create({ uuid: string.uuid(), projectId: project.id, status: 'active' })
@@ -570,7 +572,7 @@ test.group('Projects | change file technology | locks', (group) => {
 
   test('an unlocked change is not audited', async ({ client, assert }) => {
     const staff = await signup(client)
-    await promote(staff.user, 'admin')
+    await promote(staff, 'admin')
     const { projectFile } = await createSlicedFdmFile()
 
     const response = await patchTechnology(client, projectFile)

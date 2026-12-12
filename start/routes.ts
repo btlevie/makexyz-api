@@ -32,7 +32,7 @@ router.get('/', () => {
 
 // __transmit/subscribe and __transmit/unsubscribe stay public - channel
 // authorization (start/transmit.ts) does the real access check per-channel,
-// the same grant/customer/staff pattern as the rest of this flow, so there's
+// the same grant/customer/admin/vendor pattern as the rest of this flow, so there's
 // no additional route-level middleware to add here.
 transmit.registerRoutes()
 
@@ -58,24 +58,36 @@ router
       .group(() => {
         router.get('profile', [controllers.Profile, 'show'])
         router.patch('profile', [controllers.Profile, 'update'])
-
-        // The signed-in customer's dashboard lists (quote-centric: no projects).
-        router.get('quotes', [controllers.AccountQuotes, 'index'])
-        router.get('orders', [controllers.AccountOrders, 'index'])
         router.post('logout', [controllers.AccessTokens, 'destroy'])
 
-        // The customer's own saved-address book (personal/business/etc,
-        // selectable during quote configuration - see QuotesController#configure).
-        router.get('addresses', [controllers.Addresses, 'index'])
-        router.post('addresses', [controllers.Addresses, 'store'])
-        router.get('addresses/:uuid', [controllers.Addresses, 'show'])
-        router.patch('addresses/:uuid', [controllers.Addresses, 'update'])
-        router.delete('addresses/:uuid', [controllers.Addresses, 'destroy'])
+        // Switch the session between the customer and vendor roles - a
+        // session acts in one at a time (identity_service.ts).
+        router.put('role', [controllers.AccountRole, 'update'])
+
+        // Customer-role only (middleware.role - 403 wrong_role while acting
+        // as a vendor).
+        router
+          .group(() => {
+            // The signed-in customer's dashboard lists (quote-centric: no projects).
+            router.get('quotes', [controllers.AccountQuotes, 'index'])
+            router.get('orders', [controllers.AccountOrders, 'index'])
+
+            // The customer's own saved-address book (personal/business/etc,
+            // selectable during quote configuration - see QuotesController#configure).
+            router.get('addresses', [controllers.Addresses, 'index'])
+            router.post('addresses', [controllers.Addresses, 'store'])
+            router.get('addresses/:uuid', [controllers.Addresses, 'show'])
+            router.patch('addresses/:uuid', [controllers.Addresses, 'update'])
+            router.delete('addresses/:uuid', [controllers.Addresses, 'destroy'])
+          })
+          .use(middleware.role({ role: 'customer' }))
 
         // Linking earlier guest quotes/orders placed under this account's
         // email: resend the emailed link, and confirm it (signed - checked in
         // the controller, and only for the account it was issued to). See
-        // guest_claim_service.ts.
+        // guest_claim_service.ts. Either role: confirming creates the
+        // Customer row, which is how a vendor-only account gets its customer
+        // side (identity_service.ts#availableRolesOf).
         router.post('guest-claims', [controllers.GuestClaims, 'store'])
         router.post('guest-claims/:customerUuid/:userUuid', [controllers.GuestClaims, 'confirm'])
 
@@ -133,7 +145,7 @@ router
             'updateSlicingProgress',
           ])
           .use(middleware.slicerCallbackAuth())
-        // Public, same grant/customer/staff authorization as the other
+        // Public, same grant/customer/admin/vendor authorization as the other
         // project-file endpoints - lets a client recover current
         // status/progress with a plain GET after reconnecting. Not throttled:
         // unlike the mutation endpoints above, a read here costs no S3 write
@@ -155,7 +167,7 @@ router
           .delete('files/:uuid', [controllers.ProjectFiles, 'destroy'])
           .use(instantQuoteEditThrottle)
         router.post(':projectUuid/quotes', [controllers.Quotes, 'store']).use(middleware.auth())
-        // Public, same grant/customer/staff authorization as the other quote
+        // Public, same grant/customer/admin/vendor authorization as the other quote
         // endpoints - lets a customer/frontend discover every quote lineage
         // on a project (e.g. two resulting quotes after an admin split, or a
         // single 'needs_review' quote awaiting one). Not throttled: a read
@@ -169,7 +181,7 @@ router
         router
           .patch(':projectUuid/quotes/:uuid/decline', [controllers.Quotes, 'decline'])
           .use(middleware.auth())
-        // Public, same grant/customer/staff authorization as the other quote
+        // Public, same grant/customer/admin/vendor authorization as the other quote
         // endpoints - the production-time tiers, fees, and which ones this
         // quote's parts can meet, for the configure step. Not throttled: a
         // read with no external calls.
@@ -201,7 +213,7 @@ router
         router
           .post(':projectUuid/quotes/:uuid/submit-review', [controllers.Quotes, 'submitReview'])
           .use(instantQuoteEditThrottle)
-        // Public, same grant/customer/staff authorization as the quote
+        // Public, same grant/customer/admin/vendor authorization as the quote
         // endpoints above. Checkout in one call: opens the checkout session
         // and authorizes payment. Throttled: it calls out to a payment
         // provider.
@@ -217,7 +229,7 @@ router
             'paypalOrder',
           ])
           .use(checkoutThrottle)
-        // Public, same grant/customer/staff authorization as the other
+        // Public, same grant/customer/admin/vendor authorization as the other
         // project endpoints - a receipt/status check after checkout. Not
         // throttled: a read costs no S3 write or Lambda invocation.
         router.get(':projectUuid/order', [controllers.Orders, 'show'])
@@ -278,10 +290,10 @@ router
         ])
 
         // A customer starting a conversation with a vendor (verified email
-        // required - see conversation_service.ts#createInquiry).
+        // required - see conversation_service.ts#createInquiry). Customer role only.
         router
           .post('vendors/:vendorUuid/inquiries', [controllers.Inquiries, 'store'])
-          .use(messagingThrottle)
+          .use([middleware.role({ role: 'customer' }), messagingThrottle])
       })
       .as('messaging')
       .use(middleware.auth())
@@ -299,7 +311,7 @@ router
     // A listed vendor's ratings, and similar vendors (shown after an inquiry).
     router.get('vendors/:slug/ratings', [controllers.VendorRatings, 'index'])
     router.get('vendors/:slug/similar', [controllers.Vendors, 'similar'])
-    // Public, same grant/customer/staff authorization as the project order
+    // Public, same grant/customer/admin/vendor authorization as the project order
     // route: the customer's order page, addressed by its order number.
     router
       .get('orders/:orderNumber', [controllers.Orders, 'showByNumber'])
@@ -319,7 +331,7 @@ router
         router.patch('orders/:uuid/rating', [controllers.VendorRatings, 'update'])
       })
       .as('ratings')
-      .use(middleware.auth())
+      .use([middleware.auth(), middleware.role({ role: 'customer' })])
     // City pages: the indexable ones (sitemap, city index), and any one by slug.
     router.get('locations', [controllers.Locations, 'index'])
     router.get('locations/:slug', [controllers.Locations, 'show'])
@@ -333,9 +345,11 @@ router
     // on the destination), and not throttled: a read with no external calls.
     router.get('shipping-options', [controllers.ShippingOptions, 'index'])
 
-    // Vendor-authenticated - middleware.auth() resolves the user, the
-    // controller does the role/Vendor-record check (no policy/ability
-    // convention exists yet in this codebase, see CLAUDE.md).
+    // Vendor role only - middleware.auth() resolves the user,
+    // middleware.role() requires the session to be acting as a vendor (403
+    // wrong_role otherwise), and the controller resolves the Vendor record
+    // (resolveVendor - no policy/ability convention exists yet in this
+    // codebase, see CLAUDE.md).
     router
       .group(() => {
         router.get('orders', [controllers.VendorOrders, 'index'])
@@ -459,11 +473,12 @@ router
       })
       .prefix('vendor')
       .as('vendor')
-      .use(middleware.auth())
+      .use([middleware.auth(), middleware.role({ role: 'vendor' })])
 
-    // Admin-only - middleware.auth() resolves the user, isAdmin() (stricter
-    // than the vendor group's isStaff()) does the role check in the
-    // controller, since a vendor account must not reach these.
+    // Admin-only - middleware.auth() resolves the user, middleware.admin()
+    // resolves their admins record once per request, and each controller's
+    // isAdmin() check (synchronous, reads that result) returns 403 for
+    // anyone else - vendors included.
     router
       .group(() => {
         router.get('quotes/needs-review', [controllers.AdminQuotes, 'needsReview'])
@@ -502,6 +517,10 @@ router
         router.post('vendors/:uuid/activate', [controllers.AdminVendors, 'activate'])
         router.post('vendors/:uuid/suspend', [controllers.AdminVendors, 'suspend'])
         router.post('vendors/:uuid/reinstate', [controllers.AdminVendors, 'reinstate'])
+        // Account-wide suspension for any user - covers both the customer and
+        // vendor roles (account_suspension_service.ts).
+        router.post('users/:uuid/suspend', [controllers.AdminUsers, 'suspend'])
+        router.post('users/:uuid/reinstate', [controllers.AdminUsers, 'reinstate'])
 
         // The public directory: a vendor's profile as they see it, taking it
         // out of the directory, turning off a service, vendor images.
@@ -579,11 +598,11 @@ router
       })
       .prefix('admin')
       .as('admin')
-      .use(middleware.auth())
+      .use([middleware.auth(), middleware.admin()])
 
     // Provider webhooks - verified entirely by provider signature (see
     // stripe_/paypal_/easypost_webhook_service.ts), not the
-    // grant/customer/staff authorization used everywhere else in this file.
+    // grant/customer/admin/vendor authorization used everywhere else in this file.
     // Not throttled: invalid-signature requests are cheap to reject, and
     // delivery volume is provider-controlled.
     router

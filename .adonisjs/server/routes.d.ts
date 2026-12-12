@@ -14,9 +14,10 @@ export type ScannedRoutes = {
     'auth.invitations.accept': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'profile.profile.show': { paramsTuple?: []; params?: {} }
     'profile.profile.update': { paramsTuple?: []; params?: {} }
+    'profile.access_tokens.destroy': { paramsTuple?: []; params?: {} }
+    'profile.account_role.update': { paramsTuple?: []; params?: {} }
     'profile.account_quotes.index': { paramsTuple?: []; params?: {} }
     'profile.account_orders.index': { paramsTuple?: []; params?: {} }
-    'profile.access_tokens.destroy': { paramsTuple?: []; params?: {} }
     'profile.addresses.index': { paramsTuple?: []; params?: {} }
     'profile.addresses.store': { paramsTuple?: []; params?: {} }
     'profile.addresses.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -153,6 +154,8 @@ export type ScannedRoutes = {
     'admin.admin_vendors.activate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.suspend': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.reinstate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_users.suspend': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_users.reinstate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.unpublish': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.set_service': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'service': ParamValue} }
@@ -394,6 +397,8 @@ export type ScannedRoutes = {
     'admin.admin_vendors.activate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.suspend': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.reinstate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_users.suspend': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_users.reinstate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.unpublish': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_location_candidates.action': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_location_candidates.dismiss': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -439,15 +444,8 @@ export type ScannedRoutes = {
     'admin.admin_moderation_rules.update': { paramsTuple: [ParamValue]; params: {'ruleId': ParamValue} }
     'admin.admin_moderation_terms.update': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
   }
-  DELETE: {
-    'profile.addresses.destroy': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
-    'projects.project_files.destroy': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
-    'vendor.vendor_addresses.destroy': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
-    'vendor.vendor_profile.destroy_image': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
-    'vendor.vendor_manual_projects.destroy_file': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'fileUuid': ParamValue} }
-    'vendor.vendor_manual_quotes.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
-  }
   PUT: {
+    'profile.account_role.update': { paramsTuple?: []; params?: {} }
     'vendor.vendor_onboarding.set_capabilities': { paramsTuple?: []; params?: {} }
     'vendor.vendor_onboarding.upload_tax': { paramsTuple?: []; params?: {} }
     'vendor.vendor_profile.set_services': { paramsTuple?: []; params?: {} }
@@ -455,6 +453,14 @@ export type ScannedRoutes = {
     'vendor.vendor_profile.reorder_images': { paramsTuple?: []; params?: {} }
     'admin.admin_vendor_payouts.update_rates': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_url_domains.update': { paramsTuple: [ParamValue]; params: {'domain': ParamValue} }
+  }
+  DELETE: {
+    'profile.addresses.destroy': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'projects.project_files.destroy': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'vendor.vendor_addresses.destroy': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'vendor.vendor_profile.destroy_image': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'vendor.vendor_manual_projects.destroy_file': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'fileUuid': ParamValue} }
+    'vendor.vendor_manual_quotes.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

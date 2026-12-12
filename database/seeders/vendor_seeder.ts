@@ -43,7 +43,6 @@ export default class extends BaseSeeder {
       {
         password: 'password',
         fullName: 'MakeXYZ Vendor',
-        role: 'vendor',
         uuid: stringHelpers.uuid(),
       }
     )

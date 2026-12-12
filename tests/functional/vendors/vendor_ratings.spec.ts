@@ -468,7 +468,6 @@ test.group('Legacy imports', (group) => {
       uuid: string.uuid(),
       email: 'Shop@Example.com',
       password: 'password123',
-      role: 'vendor',
     })
     const vendor = await Vendor.create({ uuid: string.uuid(), userId: user.id, status: 'active' })
     const rows = [

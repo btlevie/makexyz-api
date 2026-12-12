@@ -1,10 +1,19 @@
 /**
- * Admin invitations: how every vendor (and, later, admin) account comes into
- * existence. See docs/VENDOR_ONBOARDING.md for the full flow.
+ * Admin invitations: how every vendor and admin comes into existence. See
+ * docs/VENDOR_ONBOARDING.md for the full flow.
  *
- * The user row is only created when the invitee accepts and chooses their own
- * password - so users.password is never null and there are no half-created
- * accounts. Until then the invitation row holds the email and role.
+ * Identity comes from records (identity_service.ts), so an invitation adds a
+ * record - a Vendor row for a vendor invite, an Admin row for an admin
+ * invite - to an account:
+ *
+ * - No account with the email yet: accepting creates the user with the
+ *   password they choose - so users.password is never null and there are no
+ *   half-created accounts. Until then the invitation row holds the email and
+ *   what it's for (`role`).
+ * - An existing account (e.g. a customer becoming a vendor too): accepting
+ *   attaches the record to it. The invitee must be signed in as that account
+ *   - the signed link proves the mailbox, the session proves the account, the
+ *   same double proof as guest claims - and no password is set or changed.
  *
  * Links are AdonisJS signed URLs over the invitation uuid (no email or other
  * personal data in the URL). The signature proves the link came from us and
@@ -20,8 +29,10 @@ import { DateTime } from 'luxon'
 import env from '#start/env'
 import AuditEvent from '#models/audit_event'
 import Invitation, { type InvitationStatus } from '#models/invitation'
+import Admin from '#models/admin'
 import User from '#models/user'
 import Vendor from '#models/vendor'
+import { AccountSuspendedError } from '#services/identity_service'
 
 /** How long an invitation (and each link issued for it) stays valid. */
 const INVITATION_TTL_DAYS = 7
@@ -35,15 +46,39 @@ const ACCEPT_LINK_TTL = '1 hour'
 /** Signature purpose for both invitation routes - request.hasValidSignature(INVITATION_SIGNATURE_PURPOSE). */
 export const INVITATION_SIGNATURE_PURPOSE = 'invitation'
 
-/** The email already belongs to a user - one user has one role, so no invite or conversion. */
+/** The email's account already has the record being invited for (a Vendor, or an active Admin). */
 export class EmailInUseError extends Error {
   constructor(
     message: string,
-    readonly existingRole: User['role'],
     readonly vendorUuid: string | null
   ) {
     super(message)
     this.name = 'EmailInUseError'
+  }
+}
+
+/** Accepting for an existing account needs a session as that account (401). */
+export class InvitationSignInRequiredError extends Error {
+  readonly code = 'sign_in_required'
+  constructor() {
+    super('Sign in to your existing account to accept this invitation')
+    this.name = 'InvitationSignInRequiredError'
+  }
+}
+
+/** Signed in, but as a different account than the invitation's email (403). */
+export class InvitationWrongAccountError extends Error {
+  constructor() {
+    super('This invitation belongs to a different account')
+    this.name = 'InvitationWrongAccountError'
+  }
+}
+
+/** A new account needs a password (422). */
+export class InvitationPasswordRequiredError extends Error {
+  constructor() {
+    super('Choose a password to create your account')
+    this.name = 'InvitationPasswordRequiredError'
   }
 }
 
@@ -69,6 +104,8 @@ export type IssuedInvitation = {
   invitation: Invitation
   /** What the admin shares (until mail exists): the frontend invite page carrying the signed API link. */
   inviteUrl: string
+  /** The email already has an account - accepting attaches the record to it (sign-in, no password). */
+  existingAccount: boolean
 }
 
 /** Emails are stored and compared trimmed + lowercased. */
@@ -77,24 +114,42 @@ export function normalizeEmail(email: string): string {
 }
 
 /** Case-insensitive, since pre-existing users.email values weren't normalized. */
-function findUserByEmail(email: string, trx?: TransactionClientContract) {
+export function findUserByEmail(email: string, trx?: TransactionClientContract) {
   return User.query(trx ? { client: trx } : {})
     .whereRaw('lower(email) = ?', [normalizeEmail(email)])
     .first()
 }
 
-async function assertEmailFree(email: string, trx?: TransactionClientContract): Promise<void> {
+/**
+ * Refuses (EmailInUseError) only when the email's account already has what
+ * the invitation would add: a Vendor row for a vendor invite, an active Admin
+ * row for an admin invite. Any other existing account can be invited - the
+ * record is attached on accept. Returns that account, or null.
+ */
+async function assertInvitable(
+  email: string,
+  role: Invitation['role'],
+  trx?: TransactionClientContract
+): Promise<User | null> {
   const existing = await findUserByEmail(email, trx)
-  if (!existing) return
+  if (!existing) return null
 
-  const vendor = existing.role === 'vendor' ? await Vendor.findBy('userId', existing.id) : null
-  throw new EmailInUseError(
-    existing.role === 'vendor'
-      ? `${email} is already a vendor`
-      : `${email} already belongs to a ${existing.role} account - invite a separate email instead`,
-    existing.role,
-    vendor?.uuid ?? null
-  )
+  const client = trx ? { client: trx } : {}
+  if (role === 'vendor') {
+    const vendor = await Vendor.query(client).where('userId', existing.id).first()
+    if (vendor) {
+      throw new EmailInUseError(`${email} is already a vendor`, vendor.uuid)
+    }
+  } else {
+    const admin = await Admin.query(client)
+      .where('userId', existing.id)
+      .whereNull('revokedAt')
+      .first()
+    if (admin) {
+      throw new EmailInUseError(`${email} is already an admin`, null)
+    }
+  }
+  return existing
 }
 
 /** The signed API path for viewing an invitation - what the invite page receives. */
@@ -158,26 +213,28 @@ async function issue(invitation: Invitation): Promise<IssuedInvitation> {
   await invitation.save()
 
   const inviteUrl = inviteUrlFor(invitation)
+  const existingAccount = !!(await findUserByEmail(invitation.email))
 
   // TODO(mail): email `inviteUrl` to invitation.email (the invite to join
   // MakeXYZ as a <role>). Once this is sent, stop returning inviteUrl from the
   // admin API (admin_invitations_controller.ts) - it's only returned so admins
   // can share the link by hand until mail exists.
 
-  return { invitation, inviteUrl }
+  return { invitation, inviteUrl, existingAccount }
 }
 
 /**
  * Invites `email` as `role`. A pending invite for the same email and role is
- * re-issued rather than duplicated; an email that already has a user is
- * refused (EmailInUseError) - never converted to the new role.
+ * re-issued rather than duplicated. An existing account is invited too (the
+ * record is attached on accept) unless it already has that record
+ * (EmailInUseError).
  */
 export async function createInvitation(
   input: { email: string; role: Invitation['role'] },
   invitedBy: User
 ): Promise<IssuedInvitation & { created: boolean }> {
   const email = normalizeEmail(input.email)
-  await assertEmailFree(email)
+  await assertInvitable(email, input.role)
 
   const pending = await Invitation.query()
     .where('email', email)
@@ -246,15 +303,24 @@ export async function findPendingInvitation(uuid: string): Promise<Invitation> {
 }
 
 /**
- * Creates the invitee's user - with the email and role from the invitation,
- * never from the request - plus their Vendor record for a vendor invite, and
- * marks the invitation accepted, all in one transaction. The row lock makes a
- * double-submit accept exactly once.
+ * Accepts an invitation, all in one transaction (the row lock makes a
+ * double-submit accept exactly once), with what it's for taken from the
+ * invitation, never the request:
+ *
+ * - no account with the email: creates the user with `password`;
+ * - an existing account: `signedInUser` must be that account
+ *   (InvitationSignInRequiredError / InvitationWrongAccountError), not
+ *   suspended, and no password is set;
+ *
+ * then adds the Vendor row (status 'onboarding') or Admin row (reactivating a
+ * revoked one), marks the email verified - the link was emailed to it - and
+ * marks the invitation accepted.
  */
 export async function acceptInvitation(
   uuid: string,
-  input: { password: string; fullName?: string | null }
-): Promise<{ user: User; vendor: Vendor | null }> {
+  input: { password?: string | null; fullName?: string | null },
+  signedInUser: User | null = null
+): Promise<{ user: User; vendor: Vendor | null; admin: Admin | null; existingAccount: boolean }> {
   const result = await db.transaction(async (trx) => {
     const invitation = await Invitation.query({ client: trx })
       .where('uuid', uuid)
@@ -268,36 +334,63 @@ export async function acceptInvitation(
     }
 
     // Re-checked here, not just at invite time - someone may have signed up
-    // with this email since.
-    await assertEmailFree(invitation.email, trx)
+    // with this email, or been given the record another way, since.
+    const existing = await assertInvitable(invitation.email, invitation.role, trx)
 
-    const user = await User.create(
-      {
-        uuid: string.uuid(),
-        email: invitation.email,
-        role: invitation.role,
-        password: input.password,
-        fullName: input.fullName ?? null,
-        // The invitation link was emailed to this address, so accepting it
-        // already proves the account holder owns it.
-        emailVerifiedAt: DateTime.now(),
-      },
-      { client: trx }
-    )
+    let user: User
+    if (existing) {
+      if (!signedInUser) throw new InvitationSignInRequiredError()
+      if (signedInUser.id !== existing.id) throw new InvitationWrongAccountError()
+      if (existing.isSuspended) throw new AccountSuspendedError()
+      user = existing
+      if (!user.emailVerifiedAt) {
+        user.emailVerifiedAt = DateTime.now()
+        await user.useTransaction(trx).save()
+      }
+    } else {
+      if (!input.password) throw new InvitationPasswordRequiredError()
+      user = await User.create(
+        {
+          uuid: string.uuid(),
+          email: invitation.email,
+          password: input.password,
+          fullName: input.fullName ?? null,
+          // The invitation link was emailed to this address, so accepting it
+          // already proves the account holder owns it.
+          emailVerifiedAt: DateTime.now(),
+        },
+        { client: trx }
+      )
+    }
 
-    const vendor =
-      invitation.role === 'vendor'
-        ? await Vendor.create(
-            { uuid: string.uuid(), userId: user.id, status: 'onboarding' },
-            { client: trx }
-          )
-        : null
+    let vendor: Vendor | null = null
+    let admin: Admin | null = null
+    if (invitation.role === 'vendor') {
+      vendor = await Vendor.create(
+        { uuid: string.uuid(), userId: user.id, status: 'onboarding' },
+        { client: trx }
+      )
+    } else {
+      admin = await Admin.query({ client: trx }).where('userId', user.id).first()
+      if (admin) {
+        admin.revokedAt = null
+        await admin.useTransaction(trx).save()
+      } else {
+        admin = await Admin.create({ uuid: string.uuid(), userId: user.id }, { client: trx })
+      }
+    }
 
     invitation.merge({ acceptedAt: DateTime.now(), acceptedUserId: user.id })
     await invitation.useTransaction(trx).save()
-    await audit(invitation, 'updated', user.id, 'accepted', trx)
+    await audit(
+      invitation,
+      'updated',
+      user.id,
+      existing ? 'accepted_existing_account' : 'accepted',
+      trx
+    )
 
-    return { user, vendor }
+    return { user, vendor, admin, existingAccount: !!existing }
   })
 
   // TODO(mail): welcome email to the new user - for a vendor, what the

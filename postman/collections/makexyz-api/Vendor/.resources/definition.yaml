@@ -1,3 +1,3 @@
 $kind: collection
 name: Vendor
-description: 'Vendor-authenticated endpoints for order management, shipments, payouts, and address book. Requires a user account with role=vendor.'
+description: 'Vendor-authenticated endpoints for order management, shipments, payouts, and address book. Requires a user with a vendor record, with the session in the vendor role (log in with role vendor, or PUT /account/role) - 403 wrong_role otherwise.'

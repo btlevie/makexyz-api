@@ -28,7 +28,6 @@ async function createLabelledOrder(status: Order['status'] = 'ready_to_ship') {
     uuid: string.uuid(),
     email: `vendor-${string.uuid()}@test.com`,
     password: 'password123',
-    role: 'vendor',
   })
   const vendor = await Vendor.create({
     uuid: string.uuid(),

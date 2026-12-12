@@ -15,7 +15,7 @@ import Refund from '#models/refund'
 import Shipment from '#models/shipment'
 import User from '#models/user'
 import Vendor from '#models/vendor'
-import { activeVendorAttributes } from '#tests/helpers/vendors'
+import { activeVendorAttributes, makeAdmin, withRole } from '#tests/helpers/vendors'
 import type VendorPayout from '#models/vendor_payout'
 import { computePayoutBreakdown } from '#services/payout_calculation_service'
 import { fakePayoutGateway, PayoutGatewayError } from '#services/payout_gateway_service'
@@ -45,7 +45,6 @@ async function createVendor(provider: 'stripe' | 'paypal' = 'stripe', payoutHold
     uuid: string.uuid(),
     email: `vendor-${string.uuid()}@test.com`,
     password: 'password123',
-    role: 'vendor',
   })
   const vendor = await Vendor.create({
     uuid: string.uuid(),
@@ -170,8 +169,7 @@ async function signupAdmin(client: any) {
     password: 'password123',
   })
   const user = await User.findByOrFail('email', email)
-  user.role = 'admin'
-  await user.save()
+  await makeAdmin(user)
   return response.session()
 }
 
@@ -527,8 +525,6 @@ test.group('Payouts | processing', (group) => {
       password: 'password123',
     })
     const user = await User.findByOrFail('email', email)
-    user.role = 'vendor'
-    await user.save()
     const vendor = await Vendor.create({
       uuid: string.uuid(),
       userId: user.id,
@@ -539,7 +535,9 @@ test.group('Payouts | processing', (group) => {
     const other = await createVendor()
     await createAcceptedOrder(other)
 
-    const mine = await client.get('/v1/vendor/payouts').withSession(signup.session())
+    const mine = await client
+      .get('/v1/vendor/payouts')
+      .withSession(withRole(signup.session(), 'vendor'))
     mine.assertStatus(200)
     const rows = mine.body().data as Record<string, any>[]
     assert.lengthOf(rows, 1)

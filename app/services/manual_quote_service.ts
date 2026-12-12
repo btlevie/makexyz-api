@@ -49,6 +49,7 @@ import { getTaxCalculator, type TaxLineItem } from '#services/tax_calculator_ser
 import { fromCents, toCents } from '#services/payout_calculation_service'
 import { hasCurrentAgreement } from '#services/vendor_onboarding_service'
 import { isPayoutMethodReady } from '#services/vendor_payout_method_service'
+import { isSameParty } from '#services/identity_service'
 
 export type LineKind = QuoteItem['lineKind']
 
@@ -471,6 +472,10 @@ export async function sendQuote(
   assertManualProject(project, vendor)
   if (quote.status !== 'draft') {
     throw new ManualQuoteError('Only a draft can be sent.', 409)
+  }
+  // Nobody quotes themselves - identity_service.ts#isSameParty.
+  if (await isSameParty({ customerId: project.customerId, vendor })) {
+    throw new ManualQuoteError("You can't send a quote to your own customer account.", 409)
   }
   const problems = eligibilityProblems(vendor)
   if (problems.length > 0) {

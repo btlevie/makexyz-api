@@ -15,6 +15,8 @@
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 import Order from '#models/order'
+import type Vendor from '#models/vendor'
+import { isSameParty } from '#services/identity_service'
 import OrderRoutingConfig from '#models/order_routing_config'
 
 export class OrderRoutingConfigurationError extends Error {
@@ -52,7 +54,11 @@ export async function getActiveOrderRoutingConfig(): Promise<ResolvedOrderRoutin
     )
   }
 
-  return { id: config.id, version: config.version, preferredWindowHours: config.preferredWindowHours }
+  return {
+    id: config.id,
+    version: config.version,
+    preferredWindowHours: config.preferredWindowHours,
+  }
 }
 
 /** The distinct set of technologies an order needs a vendor to fulfill. */
@@ -174,15 +180,23 @@ export async function routeNewOrder(order: Order): Promise<void> {
  * every required technology; 'open' only requires capability (preferred or
  * not). Either way the vendor must be active and the capabilities approved
  * (liveCapabilities).
+ *
+ * Never an order the vendor's own user placed (identity_service.ts
+ * #isSameParty) - a user who is both customer and vendor must not fulfil and
+ * be paid for their own order. acceptOrder checks this again on its own.
  */
-export async function vendorCanAcceptOrder(vendorId: number, order: Order): Promise<boolean> {
+export async function vendorCanAcceptOrder(vendor: Vendor, order: Order): Promise<boolean> {
+  if (await isSameParty({ customerId: order.customerId, vendor })) {
+    return false
+  }
+
   const requiredTechnologies = await getRequiredTechnologies(order)
   if (requiredTechnologies.length === 0) {
     return false
   }
 
   const query = liveCapabilities()
-    .where('vendor_technology_capabilities.vendor_id', vendorId)
+    .where('vendor_technology_capabilities.vendor_id', vendor.id)
     .whereIn('vendor_technology_capabilities.technology', requiredTechnologies)
 
   if (order.routingStage === 'preferred') {
