@@ -343,4 +343,24 @@ export default await Env.create(new URL('../', import.meta.url), {
   INSTANT_QUOTE_URL: Env.schema.string.optionalWhen(() => process.env.NODE_ENV !== 'production'),
   GSC_SERVICE_ACCOUNT_KEY_BASE64: Env.schema.string.optional(),
   GSC_SITE_URL: Env.schema.string.optional(),
+
+  /*
+  |----------------------------------------------------------
+  | Admin portal sign-in (admin_auth_controller.ts)
+  |----------------------------------------------------------
+  | Admin powers need a session started by Google sign-in on the admin
+  | portal, for an account on ADMIN_GOOGLE_DOMAIN (the Workspace domain,
+  | e.g. makexyz.com). ADMIN_APP_URL is the admin portal's origin
+  | (e.g. https://admin.makexyz.com). Its proxy forwards /api/v1/* here, so
+  | the OAuth redirect URI is `${ADMIN_APP_URL}/api/v1/admin-auth/google/callback`.
+  | Unset outside production = admin sign-in is unavailable (fails closed).
+  */
+  GOOGLE_OAUTH_CLIENT_ID: Env.schema.string.optionalWhen(
+    () => process.env.NODE_ENV !== 'production'
+  ),
+  GOOGLE_OAUTH_CLIENT_SECRET: Env.schema.string.optionalWhen(
+    () => process.env.NODE_ENV !== 'production'
+  ),
+  ADMIN_GOOGLE_DOMAIN: Env.schema.string.optionalWhen(() => process.env.NODE_ENV !== 'production'),
+  ADMIN_APP_URL: Env.schema.string.optionalWhen(() => process.env.NODE_ENV !== 'production'),
 })

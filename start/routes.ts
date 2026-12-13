@@ -54,6 +54,18 @@ router
       .prefix('auth')
       .as('auth')
 
+    // Admin portal sign-in - Google Workspace only (admin_auth_controller.ts).
+    // Public: the redirect starts the OAuth flow, the callback is Google's
+    // redirect back (state-checked in the controller). Reached through the
+    // admin portal's /api proxy, so the session belongs to its host.
+    router
+      .group(() => {
+        router.get('google/redirect', [controllers.AdminAuth, 'redirect'])
+        router.get('google/callback', [controllers.AdminAuth, 'callback'])
+      })
+      .prefix('admin-auth')
+      .as('adminAuth')
+
     router
       .group(() => {
         router.get('profile', [controllers.Profile, 'show'])

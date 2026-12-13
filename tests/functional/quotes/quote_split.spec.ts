@@ -13,7 +13,7 @@ import Quote from '#models/quote'
 import ServiceableCountry from '#models/serviceable_country'
 import User from '#models/user'
 import Vendor from '#models/vendor'
-import { activeVendorAttributes, makeAdmin, withRole } from '#tests/helpers/vendors'
+import { activeVendorAttributes, makeAdmin, withAdminAuth, withRole } from '#tests/helpers/vendors'
 import type { FdmPricingResult } from '#services/fdm_pricing_calculator'
 import { issueGrant } from '#services/project_grant_service'
 import { persistQuote } from '#services/quote_generation_service'
@@ -244,6 +244,7 @@ async function signupAndPromote(client: any, role: 'admin' | 'vendor' | 'custome
   const user = await User.findByOrFail('email', email)
   if (role === 'admin') {
     await makeAdmin(user)
+    return { session: withAdminAuth(response.session(), user), user }
   }
   if (role === 'vendor') {
     await Vendor.create({ uuid: string.uuid(), userId: user.id, ...activeVendorAttributes() })

@@ -15,7 +15,7 @@ import Refund from '#models/refund'
 import Shipment from '#models/shipment'
 import User from '#models/user'
 import Vendor from '#models/vendor'
-import { activeVendorAttributes, makeAdmin, withRole } from '#tests/helpers/vendors'
+import { activeVendorAttributes, makeAdmin, withAdminAuth, withRole } from '#tests/helpers/vendors'
 import type VendorPayout from '#models/vendor_payout'
 import { computePayoutBreakdown } from '#services/payout_calculation_service'
 import { fakePayoutGateway, PayoutGatewayError } from '#services/payout_gateway_service'
@@ -170,7 +170,7 @@ async function signupAdmin(client: any) {
   })
   const user = await User.findByOrFail('email', email)
   await makeAdmin(user)
-  return response.session()
+  return withAdminAuth(response.session(), user)
 }
 
 function paypalItemEvent(payout: VendorPayout, status: string, errorName?: string) {

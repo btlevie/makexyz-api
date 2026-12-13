@@ -4,6 +4,7 @@ import UserTransformer from '#transformers/user_transformer'
 import { acceptInvitationValidator } from '#validators/invitation'
 import {
   acceptInvitation,
+  AdminInvitationNeedsGoogleError,
   EmailInUseError,
   findPendingInvitation,
   findUserByEmail,
@@ -63,6 +64,13 @@ export default class InvitationsController {
     const { fullName, password } = await request.validateUsing(acceptInvitationValidator)
 
     try {
+      // Admin invites are accepted by Google sign-in on the admin portal
+      // (admin_auth_controller.ts), never with a password here.
+      const pending = await findPendingInvitation(params.uuid)
+      if (pending.role === 'admin') {
+        throw new AdminInvitationNeedsGoogleError()
+      }
+
       const { user, vendor, existingAccount } = await acceptInvitation(
         params.uuid,
         { fullName, password },
@@ -94,6 +102,9 @@ export default class InvitationsController {
     }
     if (error instanceof EmailInUseError) {
       return response.conflict({ error: error.message })
+    }
+    if (error instanceof AdminInvitationNeedsGoogleError) {
+      return response.conflict({ error: error.message, code: error.code })
     }
     if (error instanceof InvitationSignInRequiredError) {
       return response.unauthorized({ error: error.message, code: error.code })

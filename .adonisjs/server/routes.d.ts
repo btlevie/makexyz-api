@@ -12,6 +12,8 @@ export type ScannedRoutes = {
     'auth.new_customer.store': { paramsTuple?: []; params?: {} }
     'auth.invitations.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'auth.invitations.accept': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'adminAuth.admin_auth.redirect': { paramsTuple?: []; params?: {} }
+    'adminAuth.admin_auth.callback': { paramsTuple?: []; params?: {} }
     'profile.profile.show': { paramsTuple?: []; params?: {} }
     'profile.profile.update': { paramsTuple?: []; params?: {} }
     'profile.access_tokens.destroy': { paramsTuple?: []; params?: {} }
@@ -197,6 +199,8 @@ export type ScannedRoutes = {
   GET: {
     'event_stream': { paramsTuple?: []; params?: {} }
     'auth.invitations.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'adminAuth.admin_auth.redirect': { paramsTuple?: []; params?: {} }
+    'adminAuth.admin_auth.callback': { paramsTuple?: []; params?: {} }
     'profile.profile.show': { paramsTuple?: []; params?: {} }
     'profile.account_quotes.index': { paramsTuple?: []; params?: {} }
     'profile.account_orders.index': { paramsTuple?: []; params?: {} }
@@ -266,6 +270,8 @@ export type ScannedRoutes = {
   HEAD: {
     'event_stream': { paramsTuple?: []; params?: {} }
     'auth.invitations.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'adminAuth.admin_auth.redirect': { paramsTuple?: []; params?: {} }
+    'adminAuth.admin_auth.callback': { paramsTuple?: []; params?: {} }
     'profile.profile.show': { paramsTuple?: []; params?: {} }
     'profile.account_quotes.index': { paramsTuple?: []; params?: {} }
     'profile.account_orders.index': { paramsTuple?: []; params?: {} }

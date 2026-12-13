@@ -54,6 +54,18 @@ const routes = {
     tokens: [{"old":"/v1/auth/invitations/:uuid/accept","type":0,"val":"v1","end":""},{"old":"/v1/auth/invitations/:uuid/accept","type":0,"val":"auth","end":""},{"old":"/v1/auth/invitations/:uuid/accept","type":0,"val":"invitations","end":""},{"old":"/v1/auth/invitations/:uuid/accept","type":1,"val":"uuid","end":""},{"old":"/v1/auth/invitations/:uuid/accept","type":0,"val":"accept","end":""}],
     types: placeholder as Registry['auth.invitations.accept']['types'],
   },
+  'adminAuth.admin_auth.redirect': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/admin-auth/google/redirect',
+    tokens: [{"old":"/v1/admin-auth/google/redirect","type":0,"val":"v1","end":""},{"old":"/v1/admin-auth/google/redirect","type":0,"val":"admin-auth","end":""},{"old":"/v1/admin-auth/google/redirect","type":0,"val":"google","end":""},{"old":"/v1/admin-auth/google/redirect","type":0,"val":"redirect","end":""}],
+    types: placeholder as Registry['adminAuth.admin_auth.redirect']['types'],
+  },
+  'adminAuth.admin_auth.callback': {
+    methods: ["GET","HEAD"],
+    pattern: '/v1/admin-auth/google/callback',
+    tokens: [{"old":"/v1/admin-auth/google/callback","type":0,"val":"v1","end":""},{"old":"/v1/admin-auth/google/callback","type":0,"val":"admin-auth","end":""},{"old":"/v1/admin-auth/google/callback","type":0,"val":"google","end":""},{"old":"/v1/admin-auth/google/callback","type":0,"val":"callback","end":""}],
+    types: placeholder as Registry['adminAuth.admin_auth.callback']['types'],
+  },
   'profile.profile.show': {
     methods: ["GET","HEAD"],
     pattern: '/v1/account/profile',

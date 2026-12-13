@@ -16,7 +16,7 @@ import Quote from '#models/quote'
 import User from '#models/user'
 import Vendor from '#models/vendor'
 import { issueGrant } from '#services/project_grant_service'
-import { activeVendorAttributes, makeAdmin, withRole } from '#tests/helpers/vendors'
+import { activeVendorAttributes, makeAdmin, withAdminAuth, withRole } from '#tests/helpers/vendors'
 
 const DEFAULT_PRICING_VALUES = {
   modelMaterialRatePerGram: '0.15',
@@ -67,6 +67,7 @@ async function signup(client: any) {
 async function promote(staff: { user: User; session: any }, role: 'admin' | 'vendor') {
   if (role === 'admin') {
     await makeAdmin(staff.user)
+    staff.session = withAdminAuth(staff.session, staff.user)
     return
   }
   await Vendor.create({ uuid: string.uuid(), userId: staff.user.id, ...activeVendorAttributes() })

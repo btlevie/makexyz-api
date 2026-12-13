@@ -16,7 +16,7 @@ import Quote from '#models/quote'
 import QuoteItem from '#models/quote_item'
 import User from '#models/user'
 import Vendor from '#models/vendor'
-import { activeVendorAttributes, makeAdmin } from '#tests/helpers/vendors'
+import { activeVendorAttributes, makeAdmin, withAdminAuth } from '#tests/helpers/vendors'
 import QuoteEmailNotification from '#mails/quote_email_notification'
 import { issueGrant } from '#services/project_grant_service'
 import env from '#start/env'
@@ -205,7 +205,7 @@ async function adminSession(client: any) {
   response.assertStatus(200)
   const user = await User.findByOrFail('email', email)
   await makeAdmin(user)
-  return response.session()
+  return withAdminAuth(response.session(), user)
 }
 
 function sign(payload: Record<string, unknown>) {

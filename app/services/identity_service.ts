@@ -177,17 +177,54 @@ export function clearActiveRole(ctx: HttpContext) {
 /* ------------------------------------------------------------------------ */
 
 /**
- * Whether the signed-in user is an active admin. Caches the answer on the
- * request so isAdmin() (project_grant_service.ts) can read it synchronously -
- * the admin route middleware calls this once per request.
+ * Where the session records that it was started by Google sign-in on the
+ * admin portal (admin_auth_controller.ts): the id of the user who signed in.
+ * Admin powers need it - a password session never has them, even for a user
+ * with an admins row, who can still use it as a customer or vendor.
+ */
+export const ADMIN_AUTH_SESSION_KEY = 'adminAuthUserId'
+
+/** Marks the session as an admin-portal Google sign-in for `user` (call after login). */
+export function markAdminAuth(ctx: HttpContext, user: User) {
+  sessionOf(ctx)?.put(ADMIN_AUTH_SESSION_KEY, user.id)
+  forgetIdentity(ctx)
+}
+
+/** Clears the admin-portal sign-in (logout, or a password sign-in in the same session). */
+export function clearAdminAuth(ctx: HttpContext) {
+  sessionOf(ctx)?.forget(ADMIN_AUTH_SESSION_KEY)
+  forgetIdentity(ctx)
+}
+
+/**
+ * Whether this session was started by Google sign-in on the admin portal as
+ * the user now signed in. Bound to the user id, so a later sign-in as
+ * someone else in the same session doesn't inherit it.
+ */
+function hasAdminAuth(ctx: HttpContext, user: User): boolean {
+  const stored = sessionOf(ctx)?.get(ADMIN_AUTH_SESSION_KEY)
+  return stored !== undefined && stored !== null && Number(stored) === user.id
+}
+
+/**
+ * Whether the caller has admin powers: an active admins row AND a session
+ * started by admin-portal Google sign-in (hasAdminAuth). Every admin check
+ * goes through here - the admin route group, project reach, messaging,
+ * transmit - so a password session never gets admin powers anywhere. Caches
+ * the answer on the request so isAdmin() (project_grant_service.ts) can read
+ * it synchronously - the admin route middleware calls this once per request.
  */
 export async function resolveIsAdmin(ctx: HttpContext): Promise<boolean> {
   const user = ctx.auth.user
   if (!user) return false
   const state = stateFor(ctx, user)
   if (state.isAdmin === undefined) {
-    const { admin } = await loadIdentity(ctx)
-    state.isAdmin = !!admin
+    if (!hasAdminAuth(ctx, user)) {
+      state.isAdmin = false
+    } else {
+      const { admin } = await loadIdentity(ctx)
+      state.isAdmin = !!admin
+    }
   }
   return state.isAdmin
 }

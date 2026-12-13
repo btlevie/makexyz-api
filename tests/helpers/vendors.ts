@@ -4,7 +4,7 @@ import env from '#start/env'
 import Material from '#models/material'
 import Admin from '#models/admin'
 import User from '#models/user'
-import { ACTIVE_ROLE_SESSION_KEY } from '#services/identity_service'
+import { ACTIVE_ROLE_SESSION_KEY, ADMIN_AUTH_SESSION_KEY } from '#services/identity_service'
 import type Vendor from '#models/vendor'
 import VendorTaxDocument from '#models/vendor_tax_document'
 import VendorTechnologyCapability from '#models/vendor_technology_capability'
@@ -54,7 +54,20 @@ export function withRole(session: Record<string, any>, role: 'customer' | 'vendo
   return { ...session, [ACTIVE_ROLE_SESSION_KEY]: role }
 }
 
-/** Signs up through the public endpoint (for a session); an admin also gets an admins row. */
+/**
+ * The session as an admin-portal Google sign-in for `user` - what
+ * admin_auth_controller.ts#callback records. Admin powers need it on top of
+ * an admins row (identity_service.ts#resolveIsAdmin).
+ */
+export function withAdminAuth(session: Record<string, any>, user: User) {
+  return { ...session, [ADMIN_AUTH_SESSION_KEY]: user.id }
+}
+
+/**
+ * Signs up through the public endpoint (for a session). An admin also gets an
+ * admins row, and the session is marked as an admin-portal Google sign-in
+ * (withAdminAuth) - without that, the row alone grants nothing.
+ */
 export async function signupAs(client: any, role: 'admin' | 'customer') {
   const email = `${role}-${string.uuid()}@test.com`
   const response = await client.post('/v1/auth/new-customer').json({
@@ -68,6 +81,7 @@ export async function signupAs(client: any, role: 'admin' | 'customer') {
   const user = await User.findByOrFail('email', email)
   if (role === 'admin') {
     await makeAdmin(user)
+    return { session: withAdminAuth(response.session(), user), user }
   }
   return { session: response.session(), user }
 }

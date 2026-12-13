@@ -20,6 +20,12 @@ export interface ApiDefinition {
       accept: typeof routes['auth.invitations.accept']
     }
   }
+  adminAuth: {
+    adminAuth: {
+      redirect: typeof routes['adminAuth.admin_auth.redirect']
+      callback: typeof routes['adminAuth.admin_auth.callback']
+    }
+  }
   profile: {
     profile: {
       show: typeof routes['profile.profile.show']

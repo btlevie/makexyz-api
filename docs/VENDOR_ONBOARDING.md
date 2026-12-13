@@ -33,6 +33,8 @@ Without a gate, a half-set-up vendor would still count as "capable". That makes 
    * **An existing account** (for example a customer who also wants to sell): the invitee must be **signed in as that account**. The record is attached to it and no password is set or changed. The signed link proves the mailbox; the session proves the account.
 
    The link was emailed to that address, so the user's `email_verified_at` is set if it wasn't already: no separate email verification is needed.
+
+   **Admin invites are different.** They must be to an `ADMIN_GOOGLE_DOMAIN` address (otherwise `422`), and they are accepted by signing in to the admin portal with that Google account (`GET /v1/admin-auth/google/redirect`, see `admin_auth_controller.ts`), not on the invite page: `POST /v1/auth/invitations/:uuid/accept` returns `409 { code: 'admin_use_google' }` for an admin invite. Google proves the mailbox. A new admin's `users` row gets an unusable random password, because admins sign in with Google.
 2. **Vendor onboarding** (`vendors.status`). The account exists and is logged in. The vendor completes their checklist, then an admin reviews and activates.
 
 There is no half-created user: `users.password` is never null, because a new user doesn't exist until the invitee chooses one.
@@ -201,7 +203,7 @@ All responses use the standard `{ data: … }` envelope. Auth values:
 
 | Method & path | Body / query | Response | Errors |
 |---|---|---|---|
-| `POST /v1/admin/invitations` | `{ email, role: 'vendor' \| 'admin' }` | `{ invitation, inviteUrl, existingAccount }` | `409 { error, vendorUuid }` the account already has the record, `422` |
+| `POST /v1/admin/invitations` | `{ email, role: 'vendor' \| 'admin' }` | `{ invitation, inviteUrl, existingAccount }` | `409 { error, vendorUuid }` the account already has the record, `422` (including an admin invite off `ADMIN_GOOGLE_DOMAIN`) |
 | `GET /v1/admin/invitations` | `?status=pending\|accepted\|revoked\|expired` | `[invitation]` | – |
 | `POST /v1/admin/invitations/:uuid/resend` | – | `{ invitation, inviteUrl }` | `404`, `409` already accepted/revoked |
 | `POST /v1/admin/invitations/:uuid/revoke` | – | `invitation` | `404`, `409` already accepted/revoked (a pending or expired invite can be revoked) |
@@ -318,7 +320,8 @@ Emails are compared case-insensitively (stored trimmed and lowercased).
 |---|---|
 | An account without the record being invited for (e.g. a customer, for a vendor invite) | Invited. On accept, the record is attached to that account (the invitee signs in; no password). The admin response says `existingAccount: true`. |
 | An account that already has a vendor record (vendor invite) | `409` "already a vendor", with `vendorUuid` |
-| An account that already has an active admin record (admin invite) | `409` "already an admin". A revoked admin record is reactivated on accept instead. |
+| An account that already has an active admin record (admin invite) | `409` "already an admin". A revoked admin record is reactivated on accept (Google sign-in) instead. |
+| An admin invite to an address off `ADMIN_GOOGLE_DOMAIN` | `422` |
 | A pending invite for the same email and role | Returns the existing invite with a fresh link (same as resend) |
 
 Accept re-checks the email inside its transaction. If someone signed up with that email in the meantime, accept needs them signed in as that account (`401 sign_in_required` otherwise); if the account has meanwhile been given the record, accept returns `409` and nothing is created. Guest-checkout `customers` rows (no user) never conflict.

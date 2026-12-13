@@ -2,7 +2,12 @@ import User from '#models/user'
 import { loginValidator } from '#validators/user'
 import type { HttpContext } from '@adonisjs/core/http'
 import UserTransformer from '#transformers/user_transformer'
-import { clearActiveRole, RoleNotAvailableError, setActiveRole } from '#services/identity_service'
+import {
+  clearActiveRole,
+  clearAdminAuth,
+  RoleNotAvailableError,
+  setActiveRole,
+} from '#services/identity_service'
 
 export default class AccessTokensController {
   /**
@@ -17,6 +22,9 @@ export default class AccessTokensController {
 
     const user = await User.verifyCredentials(email, password)
     await auth.use('web').login(user)
+    // A password sign-in never carries admin powers, even in a session that
+    // earlier signed in to the admin portal (identity_service.ts#resolveIsAdmin).
+    clearAdminAuth(ctx)
     try {
       await setActiveRole(ctx, role)
     } catch (error) {
@@ -35,8 +43,12 @@ export default class AccessTokensController {
     const user = ctx.auth.getUserOrFail()
     if (user.currentAccessToken) {
       await User.accessTokens.delete(user, user.currentAccessToken.identifier)
+    } else {
+      // A session sign-in (the web guard) - end it, not just its role.
+      await ctx.auth.use('web').logout()
     }
     clearActiveRole(ctx)
+    clearAdminAuth(ctx)
 
     return {
       message: 'Logged out successfully',

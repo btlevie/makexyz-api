@@ -13,7 +13,7 @@ import ServiceableCountry from '#models/serviceable_country'
 import User from '#models/user'
 import { issueGrant } from '#services/project_grant_service'
 import { DEFAULT_ADDRESS_LABEL } from '#services/address_service'
-import { makeAdmin } from '#tests/helpers/vendors'
+import { makeAdmin, withAdminAuth } from '#tests/helpers/vendors'
 
 /** Valid inline shipping-address fields, spread into a configure request body. */
 const validShippingAddress = {
@@ -101,7 +101,7 @@ async function signupAsAdmin(client: any) {
   const user = await User.findByOrFail('email', email)
   await makeAdmin(user)
 
-  return response.session()
+  return withAdminAuth(response.session(), user)
 }
 
 test.group('Quotes | configure', (group) => {

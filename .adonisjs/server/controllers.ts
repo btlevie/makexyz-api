@@ -10,6 +10,7 @@ export const controllers = {
   AccountRole: () => import('#controllers/account_role_controller'),
   Addresses: () => import('#controllers/addresses_controller'),
   AdminAttachments: () => import('#controllers/admin_attachments_controller'),
+  AdminAuth: () => import('#controllers/admin_auth_controller'),
   AdminConversations: () => import('#controllers/admin_conversations_controller'),
   AdminInvitations: () => import('#controllers/admin_invitations_controller'),
   AdminLlmModeration: () => import('#controllers/admin_llm_moderation_controller'),

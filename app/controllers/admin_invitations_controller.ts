@@ -5,6 +5,7 @@ import InvitationTransformer from '#transformers/invitation_transformer'
 import { createInvitationValidator, INVITATION_STATUSES } from '#validators/invitation'
 import { isAdmin } from '#services/project_grant_service'
 import {
+  AdminEmailDomainError,
   createInvitation,
   EmailInUseError,
   InvitationNotPendingError,
@@ -45,6 +46,9 @@ export default class AdminInvitationsController {
     } catch (error) {
       if (error instanceof EmailInUseError) {
         return response.conflict({ error: error.message, vendorUuid: error.vendorUuid })
+      }
+      if (error instanceof AdminEmailDomainError) {
+        return response.unprocessableEntity({ error: error.message })
       }
       throw error
     }

@@ -11,7 +11,7 @@ import ProjectFile from '#models/project_file'
 import Quote from '#models/quote'
 import User from '#models/user'
 import Vendor from '#models/vendor'
-import { activeVendorAttributes, makeAdmin, withRole } from '#tests/helpers/vendors'
+import { activeVendorAttributes, makeAdmin, withAdminAuth, withRole } from '#tests/helpers/vendors'
 import VendorPayout from '#models/vendor_payout'
 import type Material from '#models/material'
 import { fakePaymentGateway } from '#services/payment_gateway_service'
@@ -284,7 +284,7 @@ test.group('Payouts | acceptance gate', (group) => {
     })
     const adminUser = await User.findByOrFail('email', adminEmail)
     await makeAdmin(adminUser)
-    const adminSession = adminSignup.session()
+    const adminSession = withAdminAuth(adminSignup.session(), adminUser)
 
     const toPetg = await client
       .patch(`/v1/projects/files/${projectFiles[0].uuid}/material`)

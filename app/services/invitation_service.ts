@@ -74,6 +74,39 @@ export class InvitationWrongAccountError extends Error {
   }
 }
 
+/** Admins sign in with Google on ADMIN_GOOGLE_DOMAIN, so an admin invite must be to that domain (422). */
+export class AdminEmailDomainError extends Error {
+  constructor(domain: string | null) {
+    super(
+      domain
+        ? `Admin invitations must be to an @${domain} address`
+        : 'Admin invitations are unavailable: ADMIN_GOOGLE_DOMAIN is not configured'
+    )
+    this.name = 'AdminEmailDomainError'
+  }
+}
+
+/** An admin invite is accepted by Google sign-in on the admin portal, not the password page (409). */
+export class AdminInvitationNeedsGoogleError extends Error {
+  readonly code = 'admin_use_google'
+  constructor() {
+    super('Accept this invitation by signing in to the admin portal with Google')
+    this.name = 'AdminInvitationNeedsGoogleError'
+  }
+}
+
+/** The company Workspace domain admins sign in with (lowercased), or null if unset. */
+export function adminEmailDomain(): string | null {
+  const domain = env.get('ADMIN_GOOGLE_DOMAIN')
+  return domain ? domain.trim().toLowerCase() : null
+}
+
+/** Whether `email` (already normalized) is on the admin Workspace domain. Unset domain = never. */
+export function isAdminDomainEmail(email: string): boolean {
+  const domain = adminEmailDomain()
+  return !!domain && email.endsWith(`@${domain}`)
+}
+
 /** A new account needs a password (422). */
 export class InvitationPasswordRequiredError extends Error {
   constructor() {
@@ -234,6 +267,9 @@ export async function createInvitation(
   invitedBy: User
 ): Promise<IssuedInvitation & { created: boolean }> {
   const email = normalizeEmail(input.email)
+  if (input.role === 'admin' && !isAdminDomainEmail(email)) {
+    throw new AdminEmailDomainError(adminEmailDomain())
+  }
   await assertInvitable(email, input.role)
 
   const pending = await Invitation.query()
@@ -398,4 +434,39 @@ export async function acceptInvitation(
   // know the invitation was accepted.
 
   return result
+}
+
+/**
+ * Accepts the pending admin invitation for `email`, if there is one, on a
+ * Google sign-in to the admin portal (admin_auth_controller.ts) - Google has
+ * just proven the mailbox, which is what the emailed link proves on the
+ * password page. An existing account gets the Admin row attached; a new one
+ * is created with an unusable random password (admins sign in with Google;
+ * the account can set a real password later through a reset if it ever needs
+ * a customer or vendor side). Returns the user, or null when no pending
+ * admin invitation exists for the email.
+ */
+export async function acceptAdminInvitationByGoogle(
+  email: string,
+  fullName: string | null
+): Promise<User | null> {
+  const normalized = normalizeEmail(email)
+  if (!isAdminDomainEmail(normalized)) return null
+  const invitation = await Invitation.query()
+    .where('email', normalized)
+    .where('role', 'admin')
+    .whereNull('acceptedAt')
+    .whereNull('revokedAt')
+    .where('expiresAt', '>', DateTime.now().toSQL()!)
+    .orderBy('id', 'desc')
+    .first()
+  if (!invitation) return null
+
+  const existing = await findUserByEmail(normalized)
+  const { user } = await acceptInvitation(
+    invitation.uuid,
+    { password: string.random(64), fullName },
+    existing
+  )
+  return user
 }

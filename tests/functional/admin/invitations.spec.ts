@@ -5,7 +5,13 @@ import { DateTime } from 'luxon'
 import Invitation from '#models/invitation'
 import User from '#models/user'
 import Vendor from '#models/vendor'
-import { acceptInviteLink, inviteLinkPath, signupAs, expectStatus } from '#tests/helpers/vendors'
+import {
+  acceptInviteLink,
+  inviteLinkPath,
+  makeAdmin,
+  signupAs,
+  expectStatus,
+} from '#tests/helpers/vendors'
 
 async function createUser(email: string) {
   return User.create({ uuid: string.uuid(), email, password: 'password123' })
@@ -82,13 +88,35 @@ test.group('Admin | invitations', (group) => {
     assert,
   }) => {
     const admin = await signupAs(client, 'admin')
+    // Admin invites go to company addresses (ADMIN_GOOGLE_DOMAIN).
+    const existing = await User.create({
+      uuid: string.uuid(),
+      email: 'existing-admin@makexyz.com',
+      password: 'password123',
+    })
+    await makeAdmin(existing)
 
     const response = await client
       .post('/v1/admin/invitations')
       .withSession(admin.session)
-      .json({ email: admin.user.email, role: 'admin' })
+      .json({ email: existing.email, role: 'admin' })
 
     response.assertStatus(409)
+    assert.lengthOf(await Invitation.all(), 0)
+  })
+
+  test('refuses an admin invite to an address off the company domain', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await signupAs(client, 'admin')
+
+    const response = await client
+      .post('/v1/admin/invitations')
+      .withSession(admin.session)
+      .json({ email: 'staff@example.com', role: 'admin' })
+
+    response.assertStatus(422)
     assert.lengthOf(await Invitation.all(), 0)
   })
 

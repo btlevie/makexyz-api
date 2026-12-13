@@ -8,7 +8,7 @@ import Customer from '#models/customer'
 import User from '#models/user'
 import Vendor from '#models/vendor'
 import { dualUser } from '#tests/helpers/identity'
-import { activeVendorAttributes, makeAdmin, signupAs } from '#tests/helpers/vendors'
+import { activeVendorAttributes, makeAdmin, signupAs, withAdminAuth } from '#tests/helpers/vendors'
 
 async function vendorOnlyUser() {
   const user = await User.create({
@@ -196,17 +196,19 @@ test.group('Identity | active role', (group) => {
       .withSession(dual.vendorSession)
       .then((response: any) => response.assertStatus(403))
 
+    // The row needs an admin-portal Google sign-in too (admin_google.spec.ts).
     const admin = await makeAdmin(customer.user)
+    const adminSession = withAdminAuth(customer.session, customer.user)
     await client
       .get('/v1/admin/vendors')
-      .withSession(customer.session)
+      .withSession(adminSession)
       .then((response: any) => response.assertStatus(200))
 
     admin.revokedAt = DateTime.now()
     await admin.save()
     await client
       .get('/v1/admin/vendors')
-      .withSession(customer.session)
+      .withSession(adminSession)
       .then((response: any) => response.assertStatus(403))
   })
 })

@@ -7,16 +7,7 @@ import Admin from '#models/admin'
 import Invitation from '#models/invitation'
 import User from '#models/user'
 import Vendor from '#models/vendor'
-import { inviteLinkPath, inviteVendor, signupAs } from '#tests/helpers/vendors'
-
-async function inviteAdmin(client: any, adminSession: any, email: string) {
-  const response = await client
-    .post('/v1/admin/invitations')
-    .withSession(adminSession)
-    .json({ email, role: 'admin' })
-  response.assertStatus(200)
-  return inviteLinkPath(response.body().data.inviteUrl)
-}
+import { inviteVendor, signupAs } from '#tests/helpers/vendors'
 
 async function acceptUrlFor(client: any, link: string) {
   const show = await client.get(link)
@@ -107,41 +98,21 @@ test.group('Identity | invitations to existing accounts', (group) => {
     assert.lengthOf(await Vendor.all(), 0)
   })
 
-  test('an admin invite attaches an admins row, reactivating a revoked one', async ({
-    client,
-    assert,
-  }) => {
-    const admin = await signupAs(client, 'admin')
-    const customer = await signupAs(client, 'customer')
-    const revoked = await Admin.create({
-      uuid: string.uuid(),
-      userId: customer.user.id,
-      revokedAt: DateTime.now(),
-    })
-
-    await client
-      .get('/v1/admin/vendors')
-      .withSession(customer.session)
-      .then((response: any) => response.assertStatus(403))
-
-    const link = await inviteAdmin(client, admin.session, customer.user.email)
-    const { acceptUrl } = await acceptUrlFor(client, link)
-    const accepted = await client.post(acceptUrl).withSession(customer.session).json({})
-    accepted.assertStatus(200)
-
-    await revoked.refresh()
-    assert.isNull(revoked.revokedAt)
-    assert.lengthOf(await Admin.query().where('userId', customer.user.id), 1)
-    await client
-      .get('/v1/admin/vendors')
-      .withSession(customer.session)
-      .then((response: any) => response.assertStatus(200))
-  })
+  // Admin invites are accepted by Google sign-in on the admin portal - see
+  // admin_google.spec.ts, which covers reactivating a revoked admins row.
 
   test('an account that already has the record is refused', async ({ client, assert }) => {
     const admin = await signupAs(client, 'admin')
     const customer = await signupAs(client, 'customer')
     await Vendor.create({ uuid: string.uuid(), userId: customer.user.id })
+    // Admin invites go to company addresses (ADMIN_GOOGLE_DOMAIN), so the
+    // existing admin here is on that domain.
+    const companyAdmin = await User.create({
+      uuid: string.uuid(),
+      email: 'existing-admin@makexyz.com',
+      password: 'password123',
+    })
+    await Admin.create({ uuid: string.uuid(), userId: companyAdmin.id })
 
     const vendorInvite = await client
       .post('/v1/admin/invitations')
@@ -152,7 +123,7 @@ test.group('Identity | invitations to existing accounts', (group) => {
     const adminInvite = await client
       .post('/v1/admin/invitations')
       .withSession(admin.session)
-      .json({ email: admin.user.email, role: 'admin' })
+      .json({ email: companyAdmin.email, role: 'admin' })
     adminInvite.assertStatus(409)
 
     assert.lengthOf(await Invitation.all(), 0)
