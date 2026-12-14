@@ -1543,6 +1543,30 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_quotes_controller').default['needsReview']>>>
     }
   }
+  'admin.admin_orders.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/admin/orders'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/admin_search').adminListOrdersValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_orders_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_orders_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_orders.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/admin/orders/:uuid'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_orders_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_orders_controller').default['show']>>>
+    }
+  }
   'admin.admin_orders.refund': {
     methods: ["POST"]
     pattern: '/v1/admin/orders/:uuid/refund'
@@ -1829,6 +1853,30 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_vendors_controller').default['reinstate']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_vendors_controller').default['reinstate']>>>
+    }
+  }
+  'admin.admin_users.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/admin/users'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: ExtractQueryForGet<InferInput<(typeof import('#validators/admin_search').adminListUsersValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['index']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_users.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/admin/users/:uuid'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['show']>>>
     }
   }
   'admin.admin_users.suspend': {
@@ -2261,6 +2309,270 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_attachments_controller').default['show']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_attachments_controller').default['show']>>>
+    }
+  }
+  'admin.admin_pricing_configs.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/admin/pricing-configs'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_pricing_configs_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_pricing_configs_controller').default['index']>>>
+    }
+  }
+  'admin.admin_pricing_configs.store': {
+    methods: ["POST"]
+    pattern: '/v1/admin/pricing-configs/:technology'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_config').createPricingDraftValidator)>>
+      paramsTuple: [ParamValue]
+      params: { technology: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_config').createPricingDraftValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_pricing_configs_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_pricing_configs_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_pricing_configs.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/admin/pricing-configs/:technology/:version'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { technology: ParamValue; version: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_pricing_configs_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_pricing_configs_controller').default['show']>>>
+    }
+  }
+  'admin.admin_pricing_configs.update': {
+    methods: ["PATCH"]
+    pattern: '/v1/admin/pricing-configs/:technology/:version'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_config').updatePricingDraftValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { technology: ParamValue; version: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_config').updatePricingDraftValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_pricing_configs_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_pricing_configs_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_pricing_configs.preview': {
+    methods: ["POST"]
+    pattern: '/v1/admin/pricing-configs/:technology/:version/preview'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_config').previewPricingValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { technology: ParamValue; version: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_config').previewPricingValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_pricing_configs_controller').default['preview']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_pricing_configs_controller').default['preview']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_pricing_configs.activate': {
+    methods: ["POST"]
+    pattern: '/v1/admin/pricing-configs/:technology/:version/activate'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { technology: ParamValue; version: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_pricing_configs_controller').default['activate']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_pricing_configs_controller').default['activate']>>>
+    }
+  }
+  'admin.admin_production_time_configs.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/admin/production-time-configs'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_production_time_configs_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_production_time_configs_controller').default['index']>>>
+    }
+  }
+  'admin.admin_production_time_configs.store': {
+    methods: ["POST"]
+    pattern: '/v1/admin/production-time-configs'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_config').createProductionTimeDraftValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_config').createProductionTimeDraftValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_production_time_configs_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_production_time_configs_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_production_time_configs.update': {
+    methods: ["PATCH"]
+    pattern: '/v1/admin/production-time-configs/:version'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_config').updateProductionTimeDraftValidator)>>
+      paramsTuple: [ParamValue]
+      params: { version: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_config').updateProductionTimeDraftValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_production_time_configs_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_production_time_configs_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_production_time_configs.activate': {
+    methods: ["POST"]
+    pattern: '/v1/admin/production-time-configs/:version/activate'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { version: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_production_time_configs_controller').default['activate']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_production_time_configs_controller').default['activate']>>>
+    }
+  }
+  'admin.admin_order_routing_configs.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/admin/order-routing-configs'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_order_routing_configs_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_order_routing_configs_controller').default['index']>>>
+    }
+  }
+  'admin.admin_order_routing_configs.store': {
+    methods: ["POST"]
+    pattern: '/v1/admin/order-routing-configs'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_config').createRoutingDraftValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_config').createRoutingDraftValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_order_routing_configs_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_order_routing_configs_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_order_routing_configs.update': {
+    methods: ["PATCH"]
+    pattern: '/v1/admin/order-routing-configs/:version'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_config').updateRoutingDraftValidator)>>
+      paramsTuple: [ParamValue]
+      params: { version: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_config').updateRoutingDraftValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_order_routing_configs_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_order_routing_configs_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_order_routing_configs.activate': {
+    methods: ["POST"]
+    pattern: '/v1/admin/order-routing-configs/:version/activate'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { version: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_order_routing_configs_controller').default['activate']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_order_routing_configs_controller').default['activate']>>>
+    }
+  }
+  'admin.admin_materials.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/admin/materials'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_materials_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_materials_controller').default['index']>>>
+    }
+  }
+  'admin.admin_materials.store': {
+    methods: ["POST"]
+    pattern: '/v1/admin/materials'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_config').createMaterialValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_config').createMaterialValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_materials_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_materials_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_materials.update': {
+    methods: ["PATCH"]
+    pattern: '/v1/admin/materials/:uuid'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_config').updateMaterialValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_config').updateMaterialValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_materials_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_materials_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_materials.store_color': {
+    methods: ["POST"]
+    pattern: '/v1/admin/materials/:uuid/colors'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_config').createColorValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_config').createColorValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_materials_controller').default['storeColor']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_materials_controller').default['storeColor']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_materials.update_color': {
+    methods: ["PATCH"]
+    pattern: '/v1/admin/material-colors/:uuid'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_config').updateColorValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_config').updateColorValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_materials_controller').default['updateColor']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_materials_controller').default['updateColor']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_serviceable_countries.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/v1/admin/serviceable-countries'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_serviceable_countries_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_serviceable_countries_controller').default['index']>>>
+    }
+  }
+  'admin.admin_serviceable_countries.store': {
+    methods: ["POST"]
+    pattern: '/v1/admin/serviceable-countries'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_config').createServiceableCountryValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_config').createServiceableCountryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_serviceable_countries_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_serviceable_countries_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_serviceable_countries.update': {
+    methods: ["PATCH"]
+    pattern: '/v1/admin/serviceable-countries/:code'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_config').updateServiceableCountryValidator)>>
+      paramsTuple: [ParamValue]
+      params: { code: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_config').updateServiceableCountryValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_serviceable_countries_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_serviceable_countries_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'webhooks.stripe_webhooks': {

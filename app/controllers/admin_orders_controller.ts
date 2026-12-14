@@ -1,6 +1,10 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import Order from '#models/order'
 import OrderTransformer from '#transformers/order_transformer'
+import AdminOrderTransformer from '#transformers/admin_order_transformer'
+import AdminOrderDetailTransformer from '#transformers/admin_order_detail_transformer'
+import { findOrderForAdmin, listOrders } from '#services/admin_search_service'
+import { adminListOrdersValidator } from '#validators/admin_search'
 import { isAdmin } from '#services/project_grant_service'
 import { ManualOrderError, markDeliveredByAdmin } from '#services/manual_order_service'
 import { PaymentGatewayError } from '#services/payment_gateway_service'
@@ -14,6 +18,30 @@ import { adminMarkDeliveredValidator, adminRefundOrderValidator } from '#validat
  * other admin controllers.
  */
 export default class AdminOrdersController {
+  /** GET /v1/admin/orders - newest first, paginated; ?status= and ?q= (order number, ID prefix, customer email, vendor name). */
+  async index(ctx: HttpContext) {
+    const { request, response, serialize } = ctx
+    if (!isAdmin(ctx)) {
+      return response.forbidden({ error: 'Admin access required' })
+    }
+    const input = await request.validateUsing(adminListOrdersValidator)
+    const page = await listOrders(input)
+    return await serialize(AdminOrderTransformer.paginate(page.all(), page.getMeta()))
+  }
+
+  /** GET /v1/admin/orders/:uuid - lines, money, history, payment, refunds, shipments, payout. */
+  async show(ctx: HttpContext) {
+    const { params, response, serialize } = ctx
+    if (!isAdmin(ctx)) {
+      return response.forbidden({ error: 'Admin access required' })
+    }
+    const order = await findOrderForAdmin(params.uuid)
+    if (!order) {
+      return response.notFound({ error: 'Order not found' })
+    }
+    return await serialize(AdminOrderDetailTransformer.transform(order))
+  }
+
   /**
    * POST /v1/admin/orders/:uuid/refund. The provider's webhook then records
    * the Refund row (refund_service.ts#recordRefund) - a full refund marks the

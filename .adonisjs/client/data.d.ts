@@ -6,8 +6,15 @@
 /// <reference path="./manifest.d.ts" />
 import type { InferData, InferVariants } from '@adonisjs/core/types/transformers'
 import type AddressTransformer from '#transformers/address_transformer'
+import type AdminMaterialTransformer from '#transformers/admin_material_transformer'
 import type AdminMessageTransformer from '#transformers/admin_message_transformer'
+import type AdminOrderDetailTransformer from '#transformers/admin_order_detail_transformer'
+import type AdminOrderRoutingConfigTransformer from '#transformers/admin_order_routing_config_transformer'
+import type AdminOrderTransformer from '#transformers/admin_order_transformer'
+import type AdminPricingConfigTransformer from '#transformers/admin_pricing_config_transformer'
+import type AdminProductionTimeConfigTransformer from '#transformers/admin_production_time_config_transformer'
 import type AdminQuoteReviewTransformer from '#transformers/admin_quote_review_transformer'
+import type AdminServiceableCountryTransformer from '#transformers/admin_serviceable_country_transformer'
 import type AdminUserTransformer from '#transformers/admin_user_transformer'
 import type AdminVendorTransformer from '#transformers/admin_vendor_transformer'
 import type ConversationTransformer from '#transformers/conversation_transformer'
@@ -51,13 +58,41 @@ export namespace Data {
   export namespace Address {
     export type Variants = InferVariants<AddressTransformer>
   }
+  export type AdminMaterial = InferData<AdminMaterialTransformer>
+  export namespace AdminMaterial {
+    export type Variants = InferVariants<AdminMaterialTransformer>
+  }
   export type AdminMessage = InferData<AdminMessageTransformer>
   export namespace AdminMessage {
     export type Variants = InferVariants<AdminMessageTransformer>
   }
+  export type AdminOrderDetail = InferData<AdminOrderDetailTransformer>
+  export namespace AdminOrderDetail {
+    export type Variants = InferVariants<AdminOrderDetailTransformer>
+  }
+  export type AdminOrderRoutingConfig = InferData<AdminOrderRoutingConfigTransformer>
+  export namespace AdminOrderRoutingConfig {
+    export type Variants = InferVariants<AdminOrderRoutingConfigTransformer>
+  }
+  export type AdminOrder = InferData<AdminOrderTransformer>
+  export namespace AdminOrder {
+    export type Variants = InferVariants<AdminOrderTransformer>
+  }
+  export type AdminPricingConfig = InferData<AdminPricingConfigTransformer>
+  export namespace AdminPricingConfig {
+    export type Variants = InferVariants<AdminPricingConfigTransformer>
+  }
+  export type AdminProductionTimeConfig = InferData<AdminProductionTimeConfigTransformer>
+  export namespace AdminProductionTimeConfig {
+    export type Variants = InferVariants<AdminProductionTimeConfigTransformer>
+  }
   export type AdminQuoteReview = InferData<AdminQuoteReviewTransformer>
   export namespace AdminQuoteReview {
     export type Variants = InferVariants<AdminQuoteReviewTransformer>
+  }
+  export type AdminServiceableCountry = InferData<AdminServiceableCountryTransformer>
+  export namespace AdminServiceableCountry {
+    export type Variants = InferVariants<AdminServiceableCountryTransformer>
   }
   export type AdminUser = InferData<AdminUserTransformer>
   export namespace AdminUser {

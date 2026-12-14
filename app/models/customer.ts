@@ -1,7 +1,8 @@
 import { CustomerSchema } from '#database/schema'
-import { column, hasMany } from '@adonisjs/lucid/orm'
-import type { HasMany } from '@adonisjs/lucid/types/relations'
+import { belongsTo, column, hasMany } from '@adonisjs/lucid/orm'
+import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import Address from '#models/address'
+import User from '#models/user'
 
 export default class Customer extends CustomerSchema {
   /**
@@ -14,4 +15,8 @@ export default class Customer extends CustomerSchema {
 
   @hasMany(() => Address)
   declare addresses: HasMany<typeof Address>
+
+  /** Null for a guest customer who never made an account. */
+  @belongsTo(() => User)
+  declare user: BelongsTo<typeof User>
 }

@@ -19,13 +19,20 @@ export default class extends BaseSchema {
           'invitation',
           // Account-level events: role switches, account-wide suspension.
           'user',
+          // Admin edits to runtime configuration (config_admin_service.ts).
+          // Existing databases get these from 1788800700000_alter_audit_events_config_entity_types.
+          'pricing_config',
+          'production_time_config',
+          'order_routing_config',
+          'material',
+          'material_color',
+          'serviceable_country',
         ])
         .notNullable()
       table.integer('entity_id').unsigned().notNullable().index()
       table.enum('event_type', ['created', 'updated', 'deleted']).notNullable()
       table.json('payload').nullable()
       table.integer('user_id').unsigned().references('id').inTable('users').onDelete('SET NULL')
-
 
       table.timestamp('created_at')
       table.timestamp('updated_at')

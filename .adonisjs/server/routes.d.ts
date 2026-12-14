@@ -132,6 +132,8 @@ export type ScannedRoutes = {
     'vendor.vendor_conversations.decline': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'vendor.vendor_conversations.block_customer': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_quotes.needs_review': { paramsTuple?: []; params?: {} }
+    'admin.admin_orders.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_orders.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_orders.refund': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_orders.mark_delivered': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_quotes.split': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -156,6 +158,8 @@ export type ScannedRoutes = {
     'admin.admin_vendors.activate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.suspend': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.reinstate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_users.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_users.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_users.suspend': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_users.reinstate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -192,6 +196,28 @@ export type ScannedRoutes = {
     'admin.admin_messaging_profiles.index': { paramsTuple?: []; params?: {} }
     'admin.admin_llm_moderation.stats': { paramsTuple?: []; params?: {} }
     'admin.admin_attachments.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_pricing_configs.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_pricing_configs.store': { paramsTuple: [ParamValue]; params: {'technology': ParamValue} }
+    'admin.admin_pricing_configs.show': { paramsTuple: [ParamValue,ParamValue]; params: {'technology': ParamValue,'version': ParamValue} }
+    'admin.admin_pricing_configs.update': { paramsTuple: [ParamValue,ParamValue]; params: {'technology': ParamValue,'version': ParamValue} }
+    'admin.admin_pricing_configs.preview': { paramsTuple: [ParamValue,ParamValue]; params: {'technology': ParamValue,'version': ParamValue} }
+    'admin.admin_pricing_configs.activate': { paramsTuple: [ParamValue,ParamValue]; params: {'technology': ParamValue,'version': ParamValue} }
+    'admin.admin_production_time_configs.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_production_time_configs.store': { paramsTuple?: []; params?: {} }
+    'admin.admin_production_time_configs.update': { paramsTuple: [ParamValue]; params: {'version': ParamValue} }
+    'admin.admin_production_time_configs.activate': { paramsTuple: [ParamValue]; params: {'version': ParamValue} }
+    'admin.admin_order_routing_configs.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_order_routing_configs.store': { paramsTuple?: []; params?: {} }
+    'admin.admin_order_routing_configs.update': { paramsTuple: [ParamValue]; params: {'version': ParamValue} }
+    'admin.admin_order_routing_configs.activate': { paramsTuple: [ParamValue]; params: {'version': ParamValue} }
+    'admin.admin_materials.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_materials.store': { paramsTuple?: []; params?: {} }
+    'admin.admin_materials.update': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_materials.store_color': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_materials.update_color': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_serviceable_countries.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_serviceable_countries.store': { paramsTuple?: []; params?: {} }
+    'admin.admin_serviceable_countries.update': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
     'webhooks.stripe_webhooks': { paramsTuple?: []; params?: {} }
     'webhooks.paypal_webhooks': { paramsTuple?: []; params?: {} }
     'webhooks.easypost_webhooks': { paramsTuple?: []; params?: {} }
@@ -244,12 +270,16 @@ export type ScannedRoutes = {
     'vendor.vendor_manual_quotes.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
     'vendor.vendor_manual_quotes.show': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'admin.admin_quotes.needs_review': { paramsTuple?: []; params?: {} }
+    'admin.admin_orders.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_orders.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_payouts.index': { paramsTuple?: []; params?: {} }
     'admin.admin_vendor_payouts.rates': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_invitations.index': { paramsTuple?: []; params?: {} }
     'admin.admin_vendors.index': { paramsTuple?: []; params?: {} }
     'admin.admin_vendors.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.tax_document': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_users.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_users.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.show_image': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_location_candidates.index': { paramsTuple?: []; params?: {} }
@@ -266,6 +296,12 @@ export type ScannedRoutes = {
     'admin.admin_messaging_profiles.index': { paramsTuple?: []; params?: {} }
     'admin.admin_llm_moderation.stats': { paramsTuple?: []; params?: {} }
     'admin.admin_attachments.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_pricing_configs.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_pricing_configs.show': { paramsTuple: [ParamValue,ParamValue]; params: {'technology': ParamValue,'version': ParamValue} }
+    'admin.admin_production_time_configs.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_order_routing_configs.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_materials.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_serviceable_countries.index': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
     'event_stream': { paramsTuple?: []; params?: {} }
@@ -315,12 +351,16 @@ export type ScannedRoutes = {
     'vendor.vendor_manual_quotes.index': { paramsTuple: [ParamValue]; params: {'projectUuid': ParamValue} }
     'vendor.vendor_manual_quotes.show': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'admin.admin_quotes.needs_review': { paramsTuple?: []; params?: {} }
+    'admin.admin_orders.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_orders.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_payouts.index': { paramsTuple?: []; params?: {} }
     'admin.admin_vendor_payouts.rates': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_invitations.index': { paramsTuple?: []; params?: {} }
     'admin.admin_vendors.index': { paramsTuple?: []; params?: {} }
     'admin.admin_vendors.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.tax_document': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_users.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_users.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.show_image': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_location_candidates.index': { paramsTuple?: []; params?: {} }
@@ -337,6 +377,12 @@ export type ScannedRoutes = {
     'admin.admin_messaging_profiles.index': { paramsTuple?: []; params?: {} }
     'admin.admin_llm_moderation.stats': { paramsTuple?: []; params?: {} }
     'admin.admin_attachments.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_pricing_configs.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_pricing_configs.show': { paramsTuple: [ParamValue,ParamValue]; params: {'technology': ParamValue,'version': ParamValue} }
+    'admin.admin_production_time_configs.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_order_routing_configs.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_materials.index': { paramsTuple?: []; params?: {} }
+    'admin.admin_serviceable_countries.index': { paramsTuple?: []; params?: {} }
   }
   POST: {
     'subscribe': { paramsTuple?: []; params?: {} }
@@ -418,6 +464,16 @@ export type ScannedRoutes = {
     'admin.admin_moderation_cases.close_conversation': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_moderation_terms.store': { paramsTuple?: []; params?: {} }
     'admin.admin_moderation_terms.preview': { paramsTuple?: []; params?: {} }
+    'admin.admin_pricing_configs.store': { paramsTuple: [ParamValue]; params: {'technology': ParamValue} }
+    'admin.admin_pricing_configs.preview': { paramsTuple: [ParamValue,ParamValue]; params: {'technology': ParamValue,'version': ParamValue} }
+    'admin.admin_pricing_configs.activate': { paramsTuple: [ParamValue,ParamValue]; params: {'technology': ParamValue,'version': ParamValue} }
+    'admin.admin_production_time_configs.store': { paramsTuple?: []; params?: {} }
+    'admin.admin_production_time_configs.activate': { paramsTuple: [ParamValue]; params: {'version': ParamValue} }
+    'admin.admin_order_routing_configs.store': { paramsTuple?: []; params?: {} }
+    'admin.admin_order_routing_configs.activate': { paramsTuple: [ParamValue]; params: {'version': ParamValue} }
+    'admin.admin_materials.store': { paramsTuple?: []; params?: {} }
+    'admin.admin_materials.store_color': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_serviceable_countries.store': { paramsTuple?: []; params?: {} }
     'webhooks.stripe_webhooks': { paramsTuple?: []; params?: {} }
     'webhooks.paypal_webhooks': { paramsTuple?: []; params?: {} }
     'webhooks.easypost_webhooks': { paramsTuple?: []; params?: {} }
@@ -449,6 +505,12 @@ export type ScannedRoutes = {
     'admin.admin_moderation_cases.label': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_moderation_rules.update': { paramsTuple: [ParamValue]; params: {'ruleId': ParamValue} }
     'admin.admin_moderation_terms.update': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_pricing_configs.update': { paramsTuple: [ParamValue,ParamValue]; params: {'technology': ParamValue,'version': ParamValue} }
+    'admin.admin_production_time_configs.update': { paramsTuple: [ParamValue]; params: {'version': ParamValue} }
+    'admin.admin_order_routing_configs.update': { paramsTuple: [ParamValue]; params: {'version': ParamValue} }
+    'admin.admin_materials.update': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_materials.update_color': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_serviceable_countries.update': { paramsTuple: [ParamValue]; params: {'code': ParamValue} }
   }
   PUT: {
     'profile.account_role.update': { paramsTuple?: []; params?: {} }

@@ -236,6 +236,8 @@ export interface ApiDefinition {
       price: typeof routes['admin.admin_quotes.price']
     }
     adminOrders: {
+      index: typeof routes['admin.admin_orders.index']
+      show: typeof routes['admin.admin_orders.show']
       refund: typeof routes['admin.admin_orders.refund']
       markDelivered: typeof routes['admin.admin_orders.mark_delivered']
     }
@@ -266,6 +268,8 @@ export interface ApiDefinition {
       reinstate: typeof routes['admin.admin_vendors.reinstate']
     }
     adminUsers: {
+      index: typeof routes['admin.admin_users.index']
+      show: typeof routes['admin.admin_users.show']
       suspend: typeof routes['admin.admin_users.suspend']
       reinstate: typeof routes['admin.admin_users.reinstate']
     }
@@ -324,6 +328,38 @@ export interface ApiDefinition {
     }
     adminAttachments: {
       show: typeof routes['admin.admin_attachments.show']
+    }
+    adminPricingConfigs: {
+      index: typeof routes['admin.admin_pricing_configs.index']
+      store: typeof routes['admin.admin_pricing_configs.store']
+      show: typeof routes['admin.admin_pricing_configs.show']
+      update: typeof routes['admin.admin_pricing_configs.update']
+      preview: typeof routes['admin.admin_pricing_configs.preview']
+      activate: typeof routes['admin.admin_pricing_configs.activate']
+    }
+    adminProductionTimeConfigs: {
+      index: typeof routes['admin.admin_production_time_configs.index']
+      store: typeof routes['admin.admin_production_time_configs.store']
+      update: typeof routes['admin.admin_production_time_configs.update']
+      activate: typeof routes['admin.admin_production_time_configs.activate']
+    }
+    adminOrderRoutingConfigs: {
+      index: typeof routes['admin.admin_order_routing_configs.index']
+      store: typeof routes['admin.admin_order_routing_configs.store']
+      update: typeof routes['admin.admin_order_routing_configs.update']
+      activate: typeof routes['admin.admin_order_routing_configs.activate']
+    }
+    adminMaterials: {
+      index: typeof routes['admin.admin_materials.index']
+      store: typeof routes['admin.admin_materials.store']
+      update: typeof routes['admin.admin_materials.update']
+      storeColor: typeof routes['admin.admin_materials.store_color']
+      updateColor: typeof routes['admin.admin_materials.update_color']
+    }
+    adminServiceableCountries: {
+      index: typeof routes['admin.admin_serviceable_countries.index']
+      store: typeof routes['admin.admin_serviceable_countries.store']
+      update: typeof routes['admin.admin_serviceable_countries.update']
     }
   }
   webhooks: {

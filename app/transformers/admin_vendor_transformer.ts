@@ -2,6 +2,7 @@ import { BaseTransformer } from '@adonisjs/core/transformers'
 import type Vendor from '#models/vendor'
 import { getAdminChecklist, getOnboardingSnapshot } from '#services/vendor_onboarding_service'
 import { onboardingPayload } from '#transformers/vendor_onboarding_transformer'
+import { payoutMethodStatus } from '#services/vendor_payout_method_service'
 
 /** The admin review view of a vendor: the onboarding payload plus the admin-side checklist. */
 export default class AdminVendorTransformer extends BaseTransformer<Vendor> {
@@ -20,6 +21,14 @@ export default class AdminVendorTransformer extends BaseTransformer<Vendor> {
         ? { uuid: vendor.activatedBy.uuid, fullName: vendor.activatedBy.fullName }
         : null,
       adminChecklist: await getAdminChecklist(vendor, snapshot),
+      // How the vendor gets paid (no account ids) and the hold-period
+      // override, so the admin portal can show them next to the rates.
+      payout: {
+        provider: vendor.payoutProvider,
+        status: payoutMethodStatus(vendor),
+        error: vendor.payoutMethodError,
+        holdDays: vendor.payoutHoldDays,
+      },
     }
   }
 }

@@ -30,6 +30,7 @@ import { SCORE_THRESHOLDS } from '#services/moderation/combiner'
 import type { TrustTier } from '#services/messaging_risk_service'
 import type { Evidence } from '#services/moderation/types'
 import { getDomain } from 'tldts'
+import { subjectOf } from '#transformers/moderation_case_transformer'
 
 const CONTEXT_MESSAGES = 10
 const SUBJECT_HISTORY = 20
@@ -242,6 +243,8 @@ export async function caseDetail(moderationCase: ModerationCase) {
       patternNote: moderationCase.patternNote,
       missedByAutomation: moderationCase.missedByAutomation,
       details: moderationCase.details,
+      // What a non-message case is about (a profile, image, file, quote or review).
+      subject: await subjectOf(moderationCase),
       claim: claimIsActive(moderationCase)
         ? { by: assignee?.email ?? null, at: moderationCase.claimedAt }
         : null,

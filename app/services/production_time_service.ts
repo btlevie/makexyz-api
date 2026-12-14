@@ -60,10 +60,23 @@ export async function getActiveProductionTimeConfig(): Promise<ResolvedProductio
     )
   }
 
-  const config = active[0]
+  return resolveProductionTimeConfig(active[0])
+}
+
+/**
+ * One configuration as numbers, checked: the active one or a draft an admin
+ * is editing. Expects `tiers` preloaded. Throws
+ * ProductionTimeConfigurationError when it couldn't price rush correctly.
+ */
+export function resolveProductionTimeConfig(
+  config: ProductionTimeConfig
+): ResolvedProductionTimeConfig {
+  const label = config.isActive
+    ? 'Active production-time configuration'
+    : 'Production-time configuration'
   if (config.tiers.length === 0) {
     throw new ProductionTimeConfigurationError(
-      `Active production-time configuration ${config.id} (version ${config.version}) has no tiers.`
+      `${label} ${config.id} (version ${config.version}) has no tiers.`
     )
   }
 
@@ -88,7 +101,7 @@ export async function getActiveProductionTimeConfig(): Promise<ResolvedProductio
 
   if (problems.length > 0) {
     throw new ProductionTimeConfigurationError(
-      `Active production-time configuration ${config.id} (version ${config.version}) is invalid: ${problems.join('; ')}`
+      `${label} ${config.id} (version ${config.version}) is invalid: ${problems.join('; ')}`
     )
   }
 

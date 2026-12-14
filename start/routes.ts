@@ -496,6 +496,8 @@ router
         router.get('quotes/needs-review', [controllers.AdminQuotes, 'needsReview'])
         // Refunds through the payment provider (full or partial), and
         // confirming a delivery the carrier never reported.
+        router.get('orders', [controllers.AdminOrders, 'index'])
+        router.get('orders/:uuid', [controllers.AdminOrders, 'show'])
         router.post('orders/:uuid/refund', [controllers.AdminOrders, 'refund'])
         router.post('orders/:uuid/mark-delivered', [controllers.AdminOrders, 'markDelivered'])
         router.post('quotes/:uuid/split', [controllers.AdminQuotes, 'split'])
@@ -531,6 +533,8 @@ router
         router.post('vendors/:uuid/reinstate', [controllers.AdminVendors, 'reinstate'])
         // Account-wide suspension for any user - covers both the customer and
         // vendor roles (account_suspension_service.ts).
+        router.get('users', [controllers.AdminUsers, 'index'])
+        router.get('users/:uuid', [controllers.AdminUsers, 'show'])
         router.post('users/:uuid/suspend', [controllers.AdminUsers, 'suspend'])
         router.post('users/:uuid/reinstate', [controllers.AdminUsers, 'reinstate'])
 
@@ -607,6 +611,59 @@ router
         router.get('moderation/llm-stats', [controllers.AdminLlmModeration, 'stats'])
         // Download an attachment under review (never a rejected one).
         router.get('attachments/:uuid', [controllers.AdminAttachments, 'show'])
+
+        // Runtime configuration (config_admin_service.ts). Versioned configs
+        // are drafted, edited until activated, then frozen; rolling back is
+        // activating an older version.
+        router.get('pricing-configs', [controllers.AdminPricingConfigs, 'index'])
+        router.post('pricing-configs/:technology', [controllers.AdminPricingConfigs, 'store'])
+        router.get('pricing-configs/:technology/:version', [
+          controllers.AdminPricingConfigs,
+          'show',
+        ])
+        router.patch('pricing-configs/:technology/:version', [
+          controllers.AdminPricingConfigs,
+          'update',
+        ])
+        router.post('pricing-configs/:technology/:version/preview', [
+          controllers.AdminPricingConfigs,
+          'preview',
+        ])
+        router.post('pricing-configs/:technology/:version/activate', [
+          controllers.AdminPricingConfigs,
+          'activate',
+        ])
+        router.get('production-time-configs', [controllers.AdminProductionTimeConfigs, 'index'])
+        router.post('production-time-configs', [controllers.AdminProductionTimeConfigs, 'store'])
+        router.patch('production-time-configs/:version', [
+          controllers.AdminProductionTimeConfigs,
+          'update',
+        ])
+        router.post('production-time-configs/:version/activate', [
+          controllers.AdminProductionTimeConfigs,
+          'activate',
+        ])
+        router.get('order-routing-configs', [controllers.AdminOrderRoutingConfigs, 'index'])
+        router.post('order-routing-configs', [controllers.AdminOrderRoutingConfigs, 'store'])
+        router.patch('order-routing-configs/:version', [
+          controllers.AdminOrderRoutingConfigs,
+          'update',
+        ])
+        router.post('order-routing-configs/:version/activate', [
+          controllers.AdminOrderRoutingConfigs,
+          'activate',
+        ])
+        router.get('materials', [controllers.AdminMaterials, 'index'])
+        router.post('materials', [controllers.AdminMaterials, 'store'])
+        router.patch('materials/:uuid', [controllers.AdminMaterials, 'update'])
+        router.post('materials/:uuid/colors', [controllers.AdminMaterials, 'storeColor'])
+        router.patch('material-colors/:uuid', [controllers.AdminMaterials, 'updateColor'])
+        router.get('serviceable-countries', [controllers.AdminServiceableCountries, 'index'])
+        router.post('serviceable-countries', [controllers.AdminServiceableCountries, 'store'])
+        router.patch('serviceable-countries/:code', [
+          controllers.AdminServiceableCountries,
+          'update',
+        ])
       })
       .prefix('admin')
       .as('admin')

@@ -51,7 +51,8 @@ export default class extends BaseSeeder {
       {
         name: 'PETG',
         technology: 'fdm' as const,
-        isDefault: true,
+        // One default per technology: PLA is FDM's.
+        isDefault: false,
         trueCostPerGram: '0.02',
         densityGPerCm3: '1.24',
         colors: [

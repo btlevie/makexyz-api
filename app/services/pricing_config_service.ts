@@ -81,11 +81,22 @@ export async function findActiveFdmConfig(): Promise<ResolvedFdmPricingConfig | 
     )
   }
 
-  const config = active[0]
+  return resolveFdmConfig(active[0])
+}
+
+/**
+ * One configuration's values as numbers, checked by the calculator's own
+ * rules - the active one (findActiveFdmConfig) or a draft an admin is
+ * editing or previewing. Expects `fdmValues` preloaded. Throws
+ * PricingConfigurationError for a missing values row, a non-number or a
+ * value the calculator would refuse.
+ */
+export function resolveFdmConfig(config: PricingConfig): ResolvedFdmPricingConfig {
+  const label = config.isActive ? 'Active FDM pricing configuration' : 'FDM pricing configuration'
   const values = config.fdmValues
   if (!values) {
     throw new PricingConfigurationError(
-      `Active FDM pricing configuration ${config.id} (version ${config.version}) has no values row.`
+      `${label} ${config.id} (version ${config.version}) has no values row.`
     )
   }
 
@@ -137,7 +148,7 @@ export async function findActiveFdmConfig(): Promise<ResolvedFdmPricingConfig | 
 
   if (problems.length > 0) {
     throw new PricingConfigurationError(
-      `Active FDM pricing configuration ${config.id} (version ${config.version}) is malformed: ${problems.join('; ')}`
+      `${label} ${config.id} (version ${config.version}) is malformed: ${problems.join('; ')}`
     )
   }
 
@@ -149,7 +160,7 @@ export async function findActiveFdmConfig(): Promise<ResolvedFdmPricingConfig | 
     validateFdmPricingConfig(resolved)
   } catch (error) {
     throw new PricingConfigurationError(
-      `Active FDM pricing configuration ${config.id} (version ${config.version}) is invalid: ${
+      `${label} ${config.id} (version ${config.version}) is invalid: ${
         error instanceof Error ? error.message : String(error)
       }`
     )

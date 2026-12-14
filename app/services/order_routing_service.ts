@@ -47,10 +47,17 @@ export async function getActiveOrderRoutingConfig(): Promise<ResolvedOrderRoutin
     )
   }
 
-  const config = active[0]
+  return resolveOrderRoutingConfig(active[0])
+}
+
+/** One configuration, checked: the active one or a draft an admin is editing. */
+export function resolveOrderRoutingConfig(config: OrderRoutingConfig): ResolvedOrderRoutingConfig {
+  const label = config.isActive
+    ? 'Active order-routing configuration'
+    : 'Order-routing configuration'
   if (!Number.isFinite(config.preferredWindowHours) || config.preferredWindowHours <= 0) {
     throw new OrderRoutingConfigurationError(
-      `Active order-routing configuration ${config.id} (version ${config.version}) has an invalid preferredWindowHours (${config.preferredWindowHours})`
+      `${label} ${config.id} (version ${config.version}) has an invalid preferredWindowHours (${config.preferredWindowHours})`
     )
   }
 

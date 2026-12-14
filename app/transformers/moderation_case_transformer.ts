@@ -11,7 +11,7 @@ import AdminMessageTransformer from '#transformers/admin_message_transformer'
  * as it stands now) or a vendor image (viewable through
  * GET /v1/admin/vendor-images/:uuid).
  */
-async function subjectOf(moderationCase: ModerationCase) {
+export async function subjectOf(moderationCase: ModerationCase) {
   if (!moderationCase.subjectType || !moderationCase.subjectId) return null
   if (moderationCase.subjectType === 'vendor_profile') {
     const vendor = await Vendor.find(moderationCase.subjectId)
