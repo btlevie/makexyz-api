@@ -47,7 +47,7 @@ import User from '#models/user'
 import Vendor from '#models/vendor'
 import VendorRating from '#models/vendor_rating'
 import { moderateContent } from '#services/content_moderation_service'
-import { isSameParty, isSamePartyById } from '#services/identity_service'
+import { activeCustomerOf, isSameParty, isSamePartyById } from '#services/identity_service'
 
 const config = vendorSearchConfig.ratings
 
@@ -242,7 +242,7 @@ export async function editRating(
 
 /** The customer's own rating of an order they placed, or a 404. */
 export async function findOrderForCustomer(orderUuid: string, user: User): Promise<Order> {
-  const customer = await Customer.findBy('userId', user.id)
+  const customer = await activeCustomerOf(user.id)
   const order = customer
     ? await Order.query().where('uuid', orderUuid).where('customerId', customer.id).first()
     : null

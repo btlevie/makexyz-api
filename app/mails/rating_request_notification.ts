@@ -1,4 +1,5 @@
 import { BaseMail } from '@adonisjs/mail'
+import { button, paragraph, renderEmail } from '#mails/layout'
 
 /**
  * Asks a customer to rate a delivered order (3, 7 and 14 days after
@@ -34,21 +35,19 @@ export default class RatingRequestNotification extends BaseMail {
         .join('\n')
         .trimEnd()
     )
-    this.message.html(
-      [
-        `<p>Your MakeXYZ order ${escapeHtml(this.orderNumber)} was delivered.</p>`,
-        '<p>How did it go? A quick star rating helps other customers and the manufacturers who make their parts.</p>',
-        `<p><a href="${escapeHtml(this.ratingUrl)}">Rate this order</a></p>`,
-        this.reminder ? "<p>This is a reminder - we won't ask more than three times.</p>" : '',
-      ].join('\n')
-    )
+    renderEmail(this.message, {
+      heading: 'How did your order go?',
+      preheader: `Your MakeXYZ order ${this.orderNumber} was delivered.`,
+      body: [
+        paragraph(`Your MakeXYZ order ${this.orderNumber} was delivered.`),
+        paragraph(
+          'How did it go? A quick star rating helps other customers and the manufacturers who make their parts.'
+        ),
+        button('Rate this order', this.ratingUrl),
+      ],
+      footnote: this.reminder
+        ? "This is a reminder - we won't ask more than three times."
+        : undefined,
+    })
   }
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
 }

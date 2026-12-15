@@ -16,10 +16,11 @@ import VendorPayout from '#models/vendor_payout'
 import type Material from '#models/material'
 import { fakePaymentGateway } from '#services/payment_gateway_service'
 import { createMaterial, makePayoutReady, setPayoutRate } from '#tests/helpers/payouts'
+import { signupCustomer } from '#tests/helpers/signup'
 
 async function signupVendor(client: any) {
   const email = `vendor-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Vendor',
     lastName: 'User',
     email,
@@ -276,7 +277,7 @@ test.group('Payouts | acceptance gate', (group) => {
     accepted.assertStatus(200)
 
     const adminEmail = `admin-${string.uuid()}@test.com`
-    const adminSignup = await client.post('/v1/auth/new-customer').json({
+    const adminSignup = await signupCustomer(client, {
       firstName: 'Staff',
       lastName: 'Admin',
       email: adminEmail,

@@ -7,10 +7,11 @@ import Order from '#models/order'
 import Project from '#models/project'
 import Quote from '#models/quote'
 import User from '#models/user'
+import { signupCustomer } from '#tests/helpers/signup'
 
 async function signup(client: any) {
   const email = `address-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Address',
     lastName: 'User',
     email,

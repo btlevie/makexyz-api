@@ -17,6 +17,7 @@ import {
   emailVerificationThrottle,
   instantQuoteEditThrottle,
   quoteEmailThrottle,
+  signupThrottle,
   instantQuoteResliceThrottle,
   instantQuoteThrottle,
   landingVisitThrottle,
@@ -40,9 +41,15 @@ router
   .group(() => {
     router
       .group(() => {
-        router.post('signup', [controllers.NewAccount, 'store'])
         router.post('login', [controllers.AccessTokens, 'store'])
-        router.post('new-customer', [controllers.NewCustomer, 'store'])
+        // Customer signup is verified before the account exists: this only
+        // emails a link (throttled per address - it sends mail), and the
+        // account is created when the signed link is confirmed. See
+        // signup_service.ts.
+        router.post('new-customer', [controllers.NewCustomer, 'store']).use(signupThrottle)
+        router
+          .post('signup-confirmations/:uuid', [controllers.SignupConfirmations, 'confirm'])
+          .as('signup_confirmations.confirm')
 
         // Admin invitations, public side - authorized by the signed URL the
         // admin shared, checked in the controller (request.hasValidSignature)
@@ -71,6 +78,9 @@ router
         router.get('profile', [controllers.Profile, 'show'])
         router.patch('profile', [controllers.Profile, 'update'])
         router.post('logout', [controllers.AccessTokens, 'destroy'])
+        // Deleting the account (account_archive_service.ts): archives the
+        // customer side, and the whole login when that's all it had.
+        router.delete('/', [controllers.Account, 'destroy'])
 
         // Switch the session between the customer and vendor roles - a
         // session acts in one at a time (identity_service.ts).

@@ -14,10 +14,11 @@ import User from '#models/user'
 import Vendor from '#models/vendor'
 import { activeVendorAttributes, withRole } from '#tests/helpers/vendors'
 import { fakePaymentGateway } from '#services/payment_gateway_service'
+import { signupCustomer } from '#tests/helpers/signup'
 
 async function signupVendor(client: any) {
   const email = `vendor-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Vendor',
     lastName: 'User',
     email,
@@ -236,7 +237,7 @@ test.group('Order production tracking', (group) => {
 
   test('a non-vendor user cannot access production endpoints', async ({ client }) => {
     const email = `customer-${string.uuid()}@test.com`
-    const signupResponse = await client.post('/v1/auth/new-customer').json({
+    const signupResponse = await signupCustomer(client, {
       firstName: 'Not',
       lastName: 'Vendor',
       email,

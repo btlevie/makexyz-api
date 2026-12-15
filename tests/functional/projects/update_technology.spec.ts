@@ -17,10 +17,11 @@ import User from '#models/user'
 import Vendor from '#models/vendor'
 import { issueGrant } from '#services/project_grant_service'
 import { activeVendorAttributes, makeAdmin, withAdminAuth, withRole } from '#tests/helpers/vendors'
+import { signupCustomer } from '#tests/helpers/signup'
 
 async function signup(client: any) {
   const email = `tech-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Tech',
     lastName: 'User',
     email,

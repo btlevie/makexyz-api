@@ -14,6 +14,7 @@ import User from '#models/user'
 import { issueGrant } from '#services/project_grant_service'
 import { DEFAULT_ADDRESS_LABEL } from '#services/address_service'
 import { makeAdmin, withAdminAuth } from '#tests/helpers/vendors'
+import { signupCustomer } from '#tests/helpers/signup'
 
 /** Valid inline shipping-address fields, spread into a configure request body. */
 const validShippingAddress = {
@@ -90,7 +91,7 @@ async function createQuoteWithItem(
 /** A logged-in admin session - staff may configure any project, grant or not. */
 async function signupAsAdmin(client: any) {
   const email = `admin-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Admin',
     lastName: 'User',
     email,

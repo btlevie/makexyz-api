@@ -1,4 +1,5 @@
 import { BaseMail } from '@adonisjs/mail'
+import { button, paragraph, renderEmail, table } from '#mails/layout'
 
 export type QuoteEmailLine = {
   name: string
@@ -63,32 +64,33 @@ export default class QuoteEmailNotification extends BaseMail {
         link,
       ].join('\n')
     )
-    this.message.html(
-      [
-        `<p>${intro}</p>`,
-        '<table cellpadding="6" style="border-collapse:collapse">',
-        ...lines.map(
-          (line) =>
-            `<tr><td>${escapeHtml(line.name)}</td><td>&times; ${line.quantity}</td>${
-              line.unitPrice === null
-                ? `<td colspan="2">${NEEDS_REVIEW}</td>`
-                : `<td align="right">$${line.unitPrice} each</td><td align="right">$${line.total}</td>`
-            }</tr>`
+    renderEmail(this.message, {
+      heading: kind === 'ready' ? 'Your quote is ready' : 'Your MakeXYZ quote',
+      preheader: amount ? `${intro} ${amountLabel}: $${amount} USD.` : intro,
+      body: [
+        paragraph(intro),
+        table(
+          [
+            { label: 'Part' },
+            { label: 'Qty', align: 'right' },
+            { label: 'Each', align: 'right' },
+            { label: 'Total', align: 'right' },
+          ],
+          lines.map((line) => [
+            line.name,
+            String(line.quantity),
+            line.unitPrice === null ? NEEDS_REVIEW : `$${line.unitPrice}`,
+            line.total === null ? '—' : `$${line.total}`,
+          ]),
+          amount ? { label: amountLabel, value: `$${amount} USD` } : undefined
         ),
-        '</table>',
-        ...(amount ? [`<p><strong>${amountLabel}: $${amount} USD</strong></p>`] : []),
-        ...(pending ? ['<p>Parts marked “Needs review” are priced by our team.</p>'] : []),
-        `<p><a href="${escapeHtml(link)}">View or order your quote</a></p>`,
-        '<p>This link works for 30 days. Anyone with it can see and order this quote, so forward it only to people you trust.</p>',
-      ].join('\n')
-    )
+        ...(pending
+          ? [paragraph('Parts marked “Needs review” are priced by our team.', { muted: true })]
+          : []),
+        button(kind === 'ready' ? 'Review and order' : 'View or order your quote', link),
+      ],
+      footnote:
+        'This link works for 30 days. Anyone with it can see and order this quote, so forward it only to people you trust.',
+    })
   }
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
 }

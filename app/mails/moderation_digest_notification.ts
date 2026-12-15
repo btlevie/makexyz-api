@@ -1,4 +1,5 @@
 import { BaseMail } from '@adonisjs/mail'
+import { button, list, paragraph, renderEmail, subheading } from '#mails/layout'
 
 export interface DigestCounts {
   /** Messages a sender is waiting on (held for a person). */
@@ -38,5 +39,21 @@ export default class ModerationDigestNotification extends BaseMail {
     ].filter((line, index, all) => line !== '' || all[index - 1] !== '')
     this.message.to(this.email)
     this.message.text(lines.join('\n'))
+    renderEmail(this.message, {
+      heading: 'Messages waiting for review',
+      preheader: `${waiting} message(s) are held for review.`,
+      body: [
+        paragraph(`${waiting} message(s) are held for review - their senders are waiting.`),
+        ...(oldestWaitingHours !== null
+          ? [paragraph(`The oldest has waited ${oldestWaitingHours} hour(s).`, { muted: true })]
+          : []),
+        subheading('Open cases by source'),
+        list(Object.entries(bySource).map(([source, count]) => `${source}: ${count}`)),
+        this.queueUrl
+          ? button('Open the review queue', this.queueUrl)
+          : paragraph('Review them in the admin moderation queue.'),
+      ],
+      footnote: 'Sent to MakeXYZ admins once a day while messages are waiting.',
+    })
   }
 }

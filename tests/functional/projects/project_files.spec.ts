@@ -12,12 +12,13 @@ import Project from '#models/project'
 import ProjectFile from '#models/project_file'
 import User from '#models/user'
 import env from '#start/env'
+import { signupCustomer } from '#tests/helpers/signup'
 
 const cubeStlPath = app.makePath('tests/fixtures/cube.stl')
 
 async function signup(client: any) {
   const email = `upload-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Upload',
     lastName: 'User',
     email,

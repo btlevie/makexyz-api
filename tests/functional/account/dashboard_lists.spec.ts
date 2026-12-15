@@ -9,10 +9,11 @@ import Quote from '#models/quote'
 import QuoteItem from '#models/quote_item'
 import User from '#models/user'
 import { generateOrderNumber } from '#services/order_number_service'
+import { signupCustomer } from '#tests/helpers/signup'
 
 async function signup(client: any) {
   const email = `dashboard-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Dash',
     lastName: 'Board',
     email,

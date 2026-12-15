@@ -10,6 +10,7 @@ import User from '#models/user'
 import { generateOrderNumber } from '#services/order_number_service'
 import { issueGrant } from '#services/project_grant_service'
 import { makeAdmin, withAdminAuth } from '#tests/helpers/vendors'
+import { signupCustomer } from '#tests/helpers/signup'
 
 async function placedOrder(customerId: number | null = null) {
   const project = await Project.create({
@@ -33,7 +34,7 @@ async function placedOrder(customerId: number | null = null) {
 
 async function signup(client: any) {
   const email = `order-number-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Order',
     lastName: 'Number',
     email,

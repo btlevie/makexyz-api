@@ -29,7 +29,7 @@ export default defineConfig({
     () => import('@adonisjs/lucid/commands'),
     () => import('@adonisjs/session/commands'),
     () => import('@adonisjs/queue/commands'),
-    () => import('@adonisjs/mail/commands')
+    () => import('@adonisjs/mail/commands'),
   ],
 
   /*
@@ -59,7 +59,7 @@ export default defineConfig({
     () => import('@adonisjs/limiter/limiter_provider'),
     () => import('@adonisjs/queue/queue_provider'),
     () => import('@adonisjs/transmit/transmit_provider'),
-    () => import('@adonisjs/mail/mail_provider')
+    () => import('@adonisjs/mail/mail_provider'),
   ],
 
   /*
@@ -82,7 +82,7 @@ export default defineConfig({
     {
       file: () => import('#start/material_defaults'),
       environment: ['web'],
-    }
+    },
   ],
 
   /*
@@ -119,7 +119,10 @@ export default defineConfig({
   | the production build.
   |
   */
-  metaFiles: [],
+  metaFiles: [
+    // The logo embedded in every email (app/mails/layout.ts).
+    { pattern: 'resources/email/**', reloadServer: false },
+  ],
 
   hooks: {
     init: [

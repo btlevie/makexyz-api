@@ -1,10 +1,11 @@
 /**
  * Proving an account holder owns their email address.
  *
- * Signup never checks the address, so anyone can create an account under an
- * email they don't control. That's harmless for quoting and checkout, but
- * messaging vendors is where cheap throwaway accounts turn into spam - so an
+ * Messaging vendors is where cheap throwaway accounts turn into spam, so an
  * inquiry needs a verified email (see docs/plans/messaging_moderation.md).
+ * Customer signup now verifies the address before the account exists
+ * (signup_service.ts), as do invitations; this resendable link covers
+ * accounts that are still unverified - ones made before that.
  *
  * Same link shape as guest claims: an AdonisJS signed URL, opened while signed
  * in to the account it was issued for. The signature covers a hash of the

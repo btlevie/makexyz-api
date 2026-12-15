@@ -1,7 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
 import Address from '#models/address'
-import Customer from '#models/customer'
 import Project from '#models/project'
 import ProjectFile from '#models/project_file'
 import Quote from '#models/quote'
@@ -56,7 +55,7 @@ import {
   reopenQuote,
 } from '#services/checkout_service'
 import { QuoteReviewError, submitQuoteForReview } from '#services/quote_review_service'
-import { AccountSuspendedError, actingCustomer } from '#services/identity_service'
+import { AccountSuspendedError, actingCustomer, activeCustomerOf } from '#services/identity_service'
 
 /**
  * A manufacturer's custom quote (docs/plans/manual_quotes.md) is priced by its
@@ -83,7 +82,7 @@ function manualQuoteErrorResponse(response: HttpContext['response'], error: Manu
 async function isProjectCustomer(ctx: HttpContext, project: Project): Promise<boolean> {
   const user = ctx.auth.user
   if (!user || !project.customerId) return false
-  const customer = await Customer.findBy('userId', user.id)
+  const customer = await activeCustomerOf(user.id)
   return customer?.id === project.customerId
 }
 

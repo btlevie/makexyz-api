@@ -6,14 +6,14 @@ export interface ApiDefinition {
   subscribe: typeof routes['subscribe']
   unsubscribe: typeof routes['unsubscribe']
   auth: {
-    newAccount: {
-      store: typeof routes['auth.new_account.store']
-    }
     accessTokens: {
       store: typeof routes['auth.access_tokens.store']
     }
     newCustomer: {
       store: typeof routes['auth.new_customer.store']
+    }
+    signupConfirmations: {
+      confirm: typeof routes['auth.signup_confirmations.confirm']
     }
     invitations: {
       show: typeof routes['auth.invitations.show']
@@ -33,6 +33,9 @@ export interface ApiDefinition {
     }
     accessTokens: {
       destroy: typeof routes['profile.access_tokens.destroy']
+    }
+    account: {
+      destroy: typeof routes['profile.account.destroy']
     }
     accountRole: {
       update: typeof routes['profile.account_role.update']

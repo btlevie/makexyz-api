@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import Address from '#models/address'
-import Customer from '#models/customer'
+import type Customer from '#models/customer'
+import { activeCustomerOf } from '#services/identity_service'
 import AddressTransformer from '#transformers/address_transformer'
 import { createAddressValidator, updateAddressValidator } from '#validators/address'
 import {
@@ -14,7 +15,7 @@ export default class AddressesController {
   /** Resolves the calling user's Customer record, or null if they have none. */
   private async resolveCustomer(ctx: HttpContext): Promise<Customer | null> {
     const user = ctx.auth.getUserOrFail()
-    return Customer.findBy('userId', user.id)
+    return activeCustomerOf(user.id)
   }
 
   async index(ctx: HttpContext) {

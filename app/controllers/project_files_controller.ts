@@ -4,7 +4,6 @@ import logger from '@adonisjs/core/services/logger'
 import drive from '@adonisjs/drive/services/main'
 import db from '@adonisjs/lucid/services/db'
 import transmit from '@adonisjs/transmit/services/main'
-import Customer from '#models/customer'
 import Project from '#models/project'
 import {
   uploadProjectFileValidator,
@@ -44,7 +43,7 @@ import {
   resolveDefaultColor,
   resolveDefaultMaterial,
 } from '#services/material_service'
-import { resolveIsAdmin } from '#services/identity_service'
+import { ensureCustomerFor, resolveIsAdmin } from '#services/identity_service'
 
 /**
  * Manual projects' files are copied in by their vendor from the inquiry
@@ -80,9 +79,7 @@ export default class ProjectFilesController {
 
     // Populated-or-null by the global SilentAuthMiddleware; this route is public.
     const user = auth.user
-    const customer = user
-      ? await Customer.firstOrCreate({ userId: user.id }, { userId: user.id, uuid: string.uuid() })
-      : null
+    const customer = user ? await ensureCustomerFor(user) : null
 
     let project: Project
 

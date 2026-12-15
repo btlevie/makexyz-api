@@ -10,6 +10,8 @@ export default class AdminUserTransformer extends BaseTransformer<User> {
       ...this.pick(this.resource, ['uuid', 'email', 'fullName', 'createdAt']),
       suspendedAt: this.resource.suspendedAt,
       suspensionReason: this.resource.suspensionReason,
+      // Set when the person deleted their account (account_archive_service.ts).
+      archivedAt: this.resource.archivedAt,
       customerUuid: customer?.uuid ?? null,
       vendor: vendor ? { uuid: vendor.uuid, status: vendor.status } : null,
       isAdmin: !!admin,

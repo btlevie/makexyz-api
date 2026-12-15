@@ -1,5 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import Customer from '#models/customer'
+import { activeCustomerOf } from '#services/identity_service'
 import Order from '#models/order'
 import OrderTransformer from '#transformers/order_transformer'
 
@@ -14,7 +14,7 @@ export default class AccountOrdersController {
   async index(ctx: HttpContext) {
     const { serialize } = ctx
     const user = ctx.auth.getUserOrFail()
-    const customer = await Customer.findBy('userId', user.id)
+    const customer = await activeCustomerOf(user.id)
     if (!customer) {
       return await serialize(OrderTransformer.transform([] as Order[]))
     }

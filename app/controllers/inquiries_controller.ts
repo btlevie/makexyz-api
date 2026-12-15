@@ -1,13 +1,12 @@
-import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
 import ConversationParticipant from '#models/conversation_participant'
-import Customer from '#models/customer'
 import Vendor from '#models/vendor'
 import ConversationTransformer from '#transformers/conversation_transformer'
 import MessageTransformer from '#transformers/message_transformer'
 import { createInquiryValidator } from '#validators/messaging'
 import { createInquiry, InquiryNotAllowedError } from '#services/conversation_service'
 import { MessagingSuspendedError, submitMessage } from '#services/message_service'
+import { ensureCustomerFor } from '#services/identity_service'
 
 /**
  * A customer starting a conversation with a vendor - the only way a
@@ -27,13 +26,9 @@ export default class InquiriesController {
       return response.notFound({ error: 'Vendor not found' })
     }
 
-    // Customer-role route (middleware.role). Accounts made through
-    // /auth/signup, and vendors buying, don't get a Customer row until they
-    // need one - same lazy creation as guest claims.
-    const customer = await Customer.firstOrCreate(
-      { userId: user.id },
-      { userId: user.id, uuid: string.uuid() }
-    )
+    // Customer-role route (middleware.role). Vendors buying don't get a
+    // Customer row until they need one - same lazy creation as guest claims.
+    const customer = await ensureCustomerFor(user)
 
     let conversation
     try {

@@ -5,6 +5,7 @@ import limiter from '@adonisjs/limiter/services/main'
 import mail from '@adonisjs/mail/services/main'
 import { DateTime } from 'luxon'
 import GuestClaimNotification from '#mails/guest_claim_notification'
+import SignupConfirmationNotification from '#mails/signup_confirmation_notification'
 import Address from '#models/address'
 import CheckoutSession from '#models/checkout_session'
 import Customer from '#models/customer'
@@ -15,6 +16,7 @@ import User from '#models/user'
 import Vendor from '#models/vendor'
 import { issueGrant } from '#services/project_grant_service'
 import { signedClaimPath } from '#services/guest_claim_service'
+import { signupCustomer } from '#tests/helpers/signup'
 import { activeVendorAttributes } from '#tests/helpers/vendors'
 
 /**
@@ -81,12 +83,13 @@ async function guestCustomer(email: string) {
   return Customer.create({ uuid: string.uuid(), email })
 }
 
+/** Signs up and confirms the emailed link - see tests/helpers/signup.ts. */
 function signup(client: any, email: string, grant?: string) {
-  const request = client.post('/v1/auth/new-customer')
-  if (grant) {
-    request.header('x-project-grant', grant)
-  }
-  return request.json({ firstName: 'Jane', lastName: 'Doe', email, password: 'password123' })
+  return signupCustomer(
+    client,
+    { firstName: 'Jane', lastName: 'Doe', email, password: 'password123' },
+    grant
+  )
 }
 
 async function accountCustomer(email: string) {
@@ -181,44 +184,61 @@ test.group('Account | guest claims', (group) => {
     assert.isNull(project.customerId)
   })
 
-  test('signup emails a claim link when guest work exists under that email', async ({ client }) => {
+  test('confirming signup merges guest work under that email - no claim link needed', async ({
+    client,
+    assert,
+  }) => {
     const { mails } = mail.fake()
     const guest = await guestCustomer('jane@example.com')
-    await projectWithOrder(guest.id)
+    guest.marketingOptIn = true
+    guest.marketingOptInUpdatedAt = DateTime.now()
+    await guest.save()
+    const { project, order } = await projectWithOrder(guest.id)
 
     const response = await signup(client, 'Jane@Example.com')
     response.assertStatus(200)
 
-    mails.assertSentCount(GuestClaimNotification, 1)
-    mails.assertSent(GuestClaimNotification, (sent) => sent.message.hasTo('jane@example.com'))
+    const { customer } = await accountCustomer('jane@example.com')
+    await project.refresh()
+    await order.refresh()
+    assert.equal(project.customerId, customer.id)
+    assert.equal(order.customerId, customer.id)
+    assert.isNull(await Customer.find(guest.id))
+    await customer.refresh()
+    assert.isTrue(customer.marketingOptIn)
+
+    mails.assertSentCount(SignupConfirmationNotification, 1)
+    mails.assertNotSent(GuestClaimNotification)
   })
 
-  test('signup sends nothing without guest work under that email', async ({ client }) => {
-    const { mails } = mail.fake()
-    // A lead with no projects (nothing to claim) and a different email's work.
-    await guestCustomer('jane@example.com')
+  test("confirming signup leaves other emails' guest work alone", async ({ client, assert }) => {
+    mail.fake()
     const otherGuest = await guestCustomer('other@example.com')
-    await projectWithOrder(otherGuest.id)
+    const { project } = await projectWithOrder(otherGuest.id)
 
     const response = await signup(client, 'jane@example.com')
     response.assertStatus(200)
 
-    // Signup always sends an email-verification link; no claim link here.
-    mails.assertNotSent(GuestClaimNotification)
+    await project.refresh()
+    assert.equal(project.customerId, otherGuest.id)
   })
 
-  test('confirming a claim merges the guest into the account', async ({ client, assert }) => {
+  test('confirming a claim merges later guest work into the account', async ({
+    client,
+    assert,
+  }) => {
     mail.fake()
+    const signupResponse = await signup(client, 'jane@example.com')
+    signupResponse.assertStatus(200)
+    const { user, customer } = await accountCustomer('jane@example.com')
+
+    // Quoted as a guest (signed out) after the account was made.
     const guest = await guestCustomer('jane@example.com')
     guest.marketingOptIn = true
     guest.marketingOptInUpdatedAt = DateTime.now()
     await guest.save()
     const first = await projectWithOrder(guest.id)
     const second = await projectWithOrder(guest.id)
-
-    const signupResponse = await signup(client, 'jane@example.com')
-    signupResponse.assertStatus(200)
-    const { user, customer } = await accountCustomer('jane@example.com')
 
     const response = await client
       .post(signedClaimPath(guest, user))
@@ -242,10 +262,6 @@ test.group('Account | guest claims', (group) => {
     await customer.refresh()
     assert.isTrue(customer.marketingOptIn)
 
-    // The claim link proved the mailbox, so the email is verified too.
-    await user.refresh()
-    assert.isNotNull(user.emailVerifiedAt)
-
     // The guest is gone, so the same link can't be used twice.
     const again = await client
       .post(signedClaimPath(guest, user))
@@ -255,14 +271,13 @@ test.group('Account | guest claims', (group) => {
 
   test('a claim link only works for the account it was issued to', async ({ client, assert }) => {
     mail.fake()
-    const guest = await guestCustomer('jane@example.com')
-    const { project } = await projectWithOrder(guest.id)
-
     const janeSignup = await signup(client, 'jane@example.com')
     janeSignup.assertStatus(200)
     const { user: jane } = await accountCustomer('jane@example.com')
     const intruderSignup = await signup(client, 'intruder@example.com')
     intruderSignup.assertStatus(200)
+    const guest = await guestCustomer('jane@example.com')
+    const { project } = await projectWithOrder(guest.id)
 
     const response = await client
       .post(signedClaimPath(guest, jane))
@@ -271,8 +286,6 @@ test.group('Account | guest claims', (group) => {
     response.assertStatus(403)
     await project.refresh()
     assert.equal(project.customerId, guest.id)
-    const intruder = await User.findByOrFail('email', 'intruder@example.com')
-    assert.isNull(intruder.emailVerifiedAt)
   })
 
   test("refuses a link for a guest whose email doesn't match the account", async ({
@@ -294,19 +307,15 @@ test.group('Account | guest claims', (group) => {
     response.assertStatus(403)
     await project.refresh()
     assert.equal(project.customerId, guest.id)
-    // A link for another email's guest proves nothing about this account's mailbox.
-    await user.refresh()
-    assert.isNull(user.emailVerifiedAt)
   })
 
   test('refuses a claim with a bad signature or without signing in', async ({ client, assert }) => {
     mail.fake()
-    const guest = await guestCustomer('jane@example.com')
-    const { project } = await projectWithOrder(guest.id)
-
     const signupResponse = await signup(client, 'jane@example.com')
     signupResponse.assertStatus(200)
     const { user } = await accountCustomer('jane@example.com')
+    const guest = await guestCustomer('jane@example.com')
+    const { project } = await projectWithOrder(guest.id)
 
     const unsigned = await client
       .post(`/v1/account/guest-claims/${guest.uuid}/${user.uuid}`)

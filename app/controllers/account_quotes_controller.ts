@@ -1,5 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import Customer from '#models/customer'
+import { activeCustomerOf } from '#services/identity_service'
 import Order from '#models/order'
 import Quote from '#models/quote'
 
@@ -24,7 +24,7 @@ export default class AccountQuotesController {
    */
   async index(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail()
-    const customer = await Customer.findBy('userId', user.id)
+    const customer = await activeCustomerOf(user.id)
     if (!customer) {
       return { data: [] }
     }

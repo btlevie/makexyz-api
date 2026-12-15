@@ -38,6 +38,21 @@ export const emailVerificationThrottle = define('emailVerification', (ctx) => {
 })
 
 /**
+ * Signup emails a confirmation link (or an "already have an account" notice)
+ * to whatever address is typed, so it's capped per address - nobody can use
+ * the form to flood one mailbox.
+ */
+export const signupThrottle = define('signup', (ctx) => {
+  const email = String(ctx.request.input('email') ?? '')
+    .trim()
+    .toLowerCase()
+  return limiter
+    .allowRequests(5)
+    .every('1 hour')
+    .usingKey(`signup_${email || ctx.request.ip()}`)
+})
+
+/**
  * Sending messages and starting inquiries, per account. A floor against
  * floods - the per-day inquiry caps and moderation do the real work (see
  * conversation_service.ts).

@@ -1,4 +1,5 @@
 import { BaseMail } from '@adonisjs/mail'
+import { button, paragraph, quote, renderEmail } from '#mails/layout'
 
 export interface NotificationPreview {
   from: string
@@ -53,26 +54,21 @@ export default class NewMessageNotification extends BaseMail {
         "Please don't reply to this email - replies aren't delivered.",
       ].join('\n')
     )
-    this.message.html(
-      [
-        `<p>${escapeHtml(headline)}</p>`,
-        ...(previews ?? []).map(
-          (preview) =>
-            `<p><strong>${escapeHtml(preview.from)}:</strong><br>${escapeHtml(preview.body).replaceAll('\n', '<br>')}</p>`
-        ),
-        conversationUrl
-          ? `<p>${escapeHtml(action)} <a href="${escapeHtml(conversationUrl)}">Open the conversation</a></p>`
-          : `<p>${escapeHtml(action)}</p>`,
-        "<p>Please don't reply to this email - replies aren't delivered.</p>",
-      ].join('\n')
-    )
+    renderEmail(this.message, {
+      heading:
+        messageCount === 1 ? 'You have a new message' : `You have ${messageCount} new messages`,
+      preheader: headline,
+      body: [
+        paragraph(headline),
+        ...(previews ?? []).map((preview) => quote(preview.from, preview.body)),
+        ...(conversationUrl
+          ? [
+              ...(recipientIsGuest ? [paragraph(action, { muted: true })] : []),
+              button(recipientIsGuest ? 'Sign in to reply' : 'Read and reply', conversationUrl),
+            ]
+          : [paragraph(action)]),
+      ],
+      footnote: "Please don't reply to this email - replies aren't delivered.",
+    })
   }
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
 }

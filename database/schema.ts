@@ -253,8 +253,10 @@ export class CustomerRatingSchema extends BaseModel {
 }
 
 export class CustomerSchema extends BaseModel {
-  static $columns = ['companyName', 'createdAt', 'email', 'firstName', 'id', 'lastName', 'marketingOptIn', 'marketingOptInUpdatedAt', 'paypalCustomerId', 'quickbooksCustomerId', 'stripeCustomerId', 'updatedAt', 'userId', 'uuid'] as const
+  static $columns = ['archivedAt', 'companyName', 'createdAt', 'email', 'firstName', 'id', 'lastName', 'marketingOptIn', 'marketingOptInUpdatedAt', 'paypalCustomerId', 'quickbooksCustomerId', 'stripeCustomerId', 'updatedAt', 'userId', 'uuid'] as const
   $columns = CustomerSchema.$columns
+  @column.dateTime()
+  declare archivedAt: DateTime | null
   @column()
   declare companyName: string | null
   @column.dateTime({ autoCreate: true })
@@ -1028,6 +1030,31 @@ export class PaymentSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class PendingSignupSchema extends BaseModel {
+  static $columns = ['createdAt', 'email', 'expiresAt', 'firstName', 'id', 'lastName', 'password', 'projectId', 'updatedAt', 'uuid'] as const
+  $columns = PendingSignupSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare email: string
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column()
+  declare firstName: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare lastName: string
+  @column({ serializeAs: null })
+  declare password: string
+  @column()
+  declare projectId: number | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare uuid: string
+}
+
 export class PlaceCoordinateSchema extends BaseModel {
   static $columns = ['createdAt', 'expiresAt', 'id', 'lat', 'lng', 'placeId', 'refreshedAt', 'updatedAt'] as const
   $columns = PlaceCoordinateSchema.$columns
@@ -1759,8 +1786,10 @@ export class UrlScanSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['createdAt', 'email', 'emailVerifiedAt', 'fullName', 'id', 'password', 'suspendedAt', 'suspensionReason', 'updatedAt', 'uuid'] as const
+  static $columns = ['archivedAt', 'createdAt', 'email', 'emailVerifiedAt', 'fullName', 'id', 'password', 'suspendedAt', 'suspensionReason', 'updatedAt', 'uuid'] as const
   $columns = UserSchema.$columns
+  @column.dateTime()
+  declare archivedAt: DateTime | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()

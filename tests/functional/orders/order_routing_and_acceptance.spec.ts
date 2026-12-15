@@ -21,6 +21,7 @@ import { fakeTaxCalculator } from '#services/tax_calculator_service'
 import { routeNewOrder, escalateExpiredPreferredOrders } from '#services/order_routing_service'
 import { expireCheckoutSession } from '#services/checkout_service'
 import { readyVendorForOrder } from '#tests/helpers/payouts'
+import { signupCustomer } from '#tests/helpers/signup'
 
 async function seedOrderRoutingConfig(preferredWindowHours = 24) {
   return OrderRoutingConfig.create({
@@ -33,7 +34,7 @@ async function seedOrderRoutingConfig(preferredWindowHours = 24) {
 
 async function signupVendor(client: any) {
   const email = `vendor-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Vendor',
     lastName: 'User',
     email,
@@ -450,7 +451,7 @@ test.group('Vendor order acceptance', (group) => {
 
   test('a non-vendor user cannot access vendor endpoints', async ({ client }) => {
     const email = `customer-${string.uuid()}@test.com`
-    const signupResponse = await client.post('/v1/auth/new-customer').json({
+    const signupResponse = await signupCustomer(client, {
       firstName: 'Not',
       lastName: 'Vendor',
       email,

@@ -1,9 +1,10 @@
 import { BaseMail } from '@adonisjs/mail'
+import { button, fallbackLink, paragraph, renderEmail } from '#mails/layout'
 
 /**
- * Sent to a guest's email when an account is created with that same email -
- * the signed link is the proof that the account holder owns the address the
- * guest quotes/orders were placed under. See guest_claim_service.ts.
+ * Sent to an account holder's email when quotes or orders were placed under
+ * it as a guest - the signed link is the proof that the account holder owns
+ * the address. See guest_claim_service.ts.
  */
 export default class GuestClaimNotification extends BaseMail {
   subject = 'Link your past MakeXYZ quotes and orders to your account'
@@ -19,31 +20,29 @@ export default class GuestClaimNotification extends BaseMail {
     this.message.to(this.email)
     this.message.text(
       [
-        'You just created a MakeXYZ account with this email address.',
+        'You have a MakeXYZ account with this email address.',
         '',
-        'We found quotes or orders placed under this email before you had an account.',
+        'We found quotes or orders placed under this email without signing in.',
         'To see them in your account, sign in and open this link within 24 hours:',
         '',
         this.claimUrl,
         '',
-        "If you didn't create a MakeXYZ account, you can ignore this email - nothing is linked unless the link is opened while signed in to that account.",
+        "If you don't have a MakeXYZ account, you can ignore this email - nothing is linked unless the link is opened while signed in to that account.",
       ].join('\n')
     )
-    this.message.html(
-      [
-        '<p>You just created a MakeXYZ account with this email address.</p>',
-        '<p>We found quotes or orders placed under this email before you had an account. To see them in your account, sign in and open this link within 24 hours:</p>',
-        `<p><a href="${escapeHtml(this.claimUrl)}">Link my past quotes and orders</a></p>`,
-        "<p>If you didn't create a MakeXYZ account, you can ignore this email - nothing is linked unless the link is opened while signed in to that account.</p>",
-      ].join('\n')
-    )
+    renderEmail(this.message, {
+      heading: 'Link your past quotes and orders',
+      preheader: 'Add quotes and orders placed under this email to your account.',
+      body: [
+        paragraph(
+          'We found quotes or orders placed under this email address without signing in. Link them to your MakeXYZ account to see them all in one place.'
+        ),
+        paragraph('Sign in, then open this link within 24 hours.', { muted: true }),
+        button('Link my quotes and orders', this.claimUrl),
+        fallbackLink(this.claimUrl),
+      ],
+      footnote:
+        "If you don't have a MakeXYZ account, you can ignore this email - nothing is linked unless the link is opened while signed in to that account.",
+    })
   }
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
 }

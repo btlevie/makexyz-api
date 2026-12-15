@@ -7,16 +7,6 @@ export const email = () => vine.string().email().maxLength(254)
 export const password = () => vine.string().minLength(8).maxLength(32)
 
 /**
- * Validator to use when performing self-signup
- */
-export const signupValidator = vine.create({
-  fullName: vine.string().nullable(),
-  email: email().unique({ table: 'users', column: 'email' }),
-  password: password(),
-  passwordConfirmation: password().sameAs('password'),
-})
-
-/**
  * Validator to use before validating user credentials
  * during login
  */
@@ -38,4 +28,9 @@ export const switchRoleValidator = vine.create({
  */
 export const updateProfileValidator = vine.create({
   fullName: vine.string().trim().minLength(1).maxLength(255),
+})
+
+/** DELETE /v1/account - the current password, re-entered before deleting. */
+export const deleteAccountValidator = vine.create({
+  password: vine.string(),
 })

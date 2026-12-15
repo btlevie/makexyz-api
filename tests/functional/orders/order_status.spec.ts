@@ -10,6 +10,7 @@ import Quote from '#models/quote'
 import User from '#models/user'
 import { issueGrant } from '#services/project_grant_service'
 import { fakePaymentGateway } from '#services/payment_gateway_service'
+import { signupCustomer } from '#tests/helpers/signup'
 
 async function createAcceptedQuote(options: { customerId?: number | null } = {}) {
   const customer =
@@ -75,7 +76,7 @@ async function authorizeOrder(client: any, project: Project, quote: Quote, grant
 
 async function signup(client: any) {
   const email = `order-status-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Order',
     lastName: 'Status',
     email,

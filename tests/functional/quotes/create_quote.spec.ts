@@ -11,6 +11,7 @@ import QuoteItem from '#models/quote_item'
 import User from '#models/user'
 import Vendor from '#models/vendor'
 import { activeVendorAttributes } from '#tests/helpers/vendors'
+import { signupCustomer } from '#tests/helpers/signup'
 
 const DEFAULT_VALUES = {
   modelMaterialRatePerGram: '0.15',
@@ -57,7 +58,7 @@ async function seedCapableVendor(technology: 'fdm' | 'sla' | 'sls' = 'fdm') {
 
 async function signup(client: any) {
   const email = `quote-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Quote',
     lastName: 'User',
     email,

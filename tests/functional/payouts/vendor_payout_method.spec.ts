@@ -7,10 +7,11 @@ import Vendor from '#models/vendor'
 import { activeVendorAttributes, withRole } from '#tests/helpers/vendors'
 import { fakePaypalIdentityClient } from '#services/paypal_identity_service'
 import { fakeStripeConnectClient } from '#services/stripe_connect_service'
+import { signupCustomer } from '#tests/helpers/signup'
 
 async function signupVendor(client: any) {
   const email = `vendor-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Vendor',
     lastName: 'User',
     email,
@@ -189,7 +190,7 @@ test.group('Payouts | vendor payout method', (group) => {
   })
 
   test('non-vendors cannot use payout setup', async ({ client }) => {
-    const response = await client.post('/v1/auth/new-customer').json({
+    const response = await signupCustomer(client, {
       firstName: 'Just',
       lastName: 'Customer',
       email: `customer-${string.uuid()}@test.com`,

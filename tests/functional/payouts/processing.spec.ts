@@ -31,6 +31,7 @@ import {
 } from '#services/vendor_payout_method_service'
 import { createPayoutForAcceptedOrder, processDuePayouts } from '#services/vendor_payout_service'
 import { createMaterial, makePayoutReady, setPayoutRate } from '#tests/helpers/payouts'
+import { signupCustomer } from '#tests/helpers/signup'
 
 const paypalHeaders = {
   'paypal-transmission-id': 'test-transmission-id',
@@ -162,7 +163,7 @@ async function createAcceptedOrder(
 
 async function signupAdmin(client: any) {
   const email = `admin-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Staff',
     lastName: 'Admin',
     email,
@@ -518,7 +519,7 @@ test.group('Payouts | processing', (group) => {
     assert,
   }) => {
     const email = `vendor-${string.uuid()}@test.com`
-    const signup = await client.post('/v1/auth/new-customer').json({
+    const signup = await signupCustomer(client, {
       firstName: 'Vendor',
       lastName: 'User',
       email,

@@ -12,10 +12,11 @@ import User from '#models/user'
 import Vendor from '#models/vendor'
 import { activeVendorAttributes, withRole } from '#tests/helpers/vendors'
 import { fakeShippingLabelGateway } from '#services/shipping_label_gateway_service'
+import { signupCustomer } from '#tests/helpers/signup'
 
 async function signupVendor(client: any) {
   const email = `vendor-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Vendor',
     lastName: 'User',
     email,
@@ -184,7 +185,7 @@ test.group('Vendor shipping labels', (group) => {
   test('refuses a non-vendor user', async ({ client }) => {
     const { vendor } = await signupVendor(client)
     const { order } = await createShippableOrder(vendor)
-    const customerSignup = await client.post('/v1/auth/new-customer').json({
+    const customerSignup = await signupCustomer(client, {
       firstName: 'Just',
       lastName: 'Customer',
       email: `customer-${string.uuid()}@test.com`,
@@ -381,7 +382,7 @@ test.group('Vendor shipping labels', (group) => {
   test('customers see tracking on their order, but never the label', async ({ client, assert }) => {
     const { session: vendorSession, vendor } = await signupVendor(client)
     const email = `customer-${string.uuid()}@test.com`
-    const customerSignup = await client.post('/v1/auth/new-customer').json({
+    const customerSignup = await signupCustomer(client, {
       firstName: 'Just',
       lastName: 'Customer',
       email,

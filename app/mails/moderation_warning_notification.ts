@@ -1,4 +1,5 @@
 import { BaseMail } from '@adonisjs/mail'
+import { notice, paragraph, renderEmail } from '#mails/layout'
 
 /**
  * A moderator's warning to a customer or vendor about their messages - sent
@@ -28,21 +29,17 @@ export default class ModerationWarningNotification extends BaseMail {
         'If you think this is a mistake, reply to MakeXYZ support.',
       ].join('\n')
     )
-    this.message.html(
-      [
-        '<p>Our moderation team reviewed a message you sent on MakeXYZ.</p>',
-        `<p>${escapeHtml(this.warning).replaceAll('\n', '<br>')}</p>`,
-        '<p>Messages on MakeXYZ must stay on the platform: no contact details, no payment outside MakeXYZ, no advertising, and nothing abusive. Repeated problems can limit your messaging.</p>',
-        '<p>If you think this is a mistake, reply to MakeXYZ support.</p>',
-      ].join('\n')
-    )
+    renderEmail(this.message, {
+      heading: 'A note about your messages',
+      preheader: 'Our moderation team reviewed a message you sent on MakeXYZ.',
+      body: [
+        paragraph('Our moderation team reviewed a message you sent on MakeXYZ.'),
+        notice(this.warning),
+        paragraph(
+          'Messages on MakeXYZ must stay on the platform: no contact details, no payment outside MakeXYZ, no advertising, and nothing abusive. Repeated problems can limit your messaging.'
+        ),
+      ],
+      footnote: 'If you think this is a mistake, reply to MakeXYZ support.',
+    })
   }
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
 }

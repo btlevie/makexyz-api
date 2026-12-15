@@ -20,6 +20,7 @@ import { activeVendorAttributes, makeAdmin, withAdminAuth } from '#tests/helpers
 import QuoteEmailNotification from '#mails/quote_email_notification'
 import { issueGrant } from '#services/project_grant_service'
 import env from '#start/env'
+import { signupCustomer } from '#tests/helpers/signup'
 
 /*
  * Parts the pricing engine can't price (SLA/SLS): the checkout guard,
@@ -196,7 +197,7 @@ function submitReview(client: any, project: Project, quote: Quote, grant: string
 
 async function adminSession(client: any) {
   const email = `admin-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Admin',
     lastName: 'User',
     email,
@@ -410,7 +411,7 @@ test.group('Quotes | parts that need review', (group) => {
     })
 
     const email = `c-${string.uuid()}@test.com`
-    const signup = await client.post('/v1/auth/new-customer').json({
+    const signup = await signupCustomer(client, {
       firstName: 'C',
       lastName: 'User',
       email,

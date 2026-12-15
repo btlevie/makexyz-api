@@ -7,7 +7,19 @@ import EmailVerificationNotification from '#mails/email_verification_notificatio
 import User from '#models/user'
 import { signedVerificationPath } from '#services/email_verification_service'
 import { dataOf } from '#tests/helpers/messaging'
+import { signupCustomer } from '#tests/helpers/signup'
 import { acceptInviteLink, inviteVendor, signupAs } from '#tests/helpers/vendors'
+
+/**
+ * A signed-in customer whose email isn't verified. Signup verifies it now, so
+ * this stands for an account from before that (or one whose email changed).
+ */
+async function unverifiedCustomer(client: any) {
+  const signedUp = await signupAs(client, 'customer')
+  signedUp.user.emailVerifiedAt = null
+  await signedUp.user.save()
+  return signedUp
+}
 
 test.group('Email verification', (group) => {
   group.setup(async () => {
@@ -26,14 +38,14 @@ test.group('Email verification', (group) => {
     }
   })
 
-  test('customer signup sends a verification link and starts unverified', async ({
+  test('customer signup starts verified - its link already proved the mailbox', async ({
     client,
     assert,
   }) => {
     const { mails } = mail.fake()
     const email = `new-${string.uuid()}@test.com`
 
-    const response = await client.post('/v1/auth/new-customer').json({
+    const response = await signupCustomer(client, {
       firstName: 'Jane',
       lastName: 'Doe',
       email,
@@ -41,16 +53,16 @@ test.group('Email verification', (group) => {
     })
     response.assertStatus(200)
 
-    mails.assertSent(EmailVerificationNotification, (sent) => sent.message.hasTo(email))
+    mails.assertNotSent(EmailVerificationNotification)
     const user = await User.findByOrFail('email', email)
-    assert.isNull(user.emailVerifiedAt)
+    assert.isNotNull(user.emailVerifiedAt)
 
     const profile = await client.get('/v1/account/profile').withSession(response.session())
-    assert.isFalse(dataOf(profile).emailVerified)
+    assert.isTrue(dataOf(profile).emailVerified)
   })
 
   test('the signed link verifies the signed-in account', async ({ client, assert }) => {
-    const { session, user } = await signupAs(client, 'customer')
+    const { session, user } = await unverifiedCustomer(client)
 
     const response = await client.post(signedVerificationPath(user)).withSession(session)
 
@@ -61,8 +73,8 @@ test.group('Email verification', (group) => {
   })
 
   test("a link can't verify a different account", async ({ client, assert }) => {
-    const { user: victim } = await signupAs(client, 'customer')
-    const { session: attacker } = await signupAs(client, 'customer')
+    const { user: victim } = await unverifiedCustomer(client)
+    const { session: attacker } = await unverifiedCustomer(client)
 
     const response = await client.post(signedVerificationPath(victim)).withSession(attacker)
 
@@ -72,7 +84,7 @@ test.group('Email verification', (group) => {
   })
 
   test('a tampered link is rejected', async ({ client }) => {
-    const { session, user } = await signupAs(client, 'customer')
+    const { session, user } = await unverifiedCustomer(client)
     const path = signedVerificationPath(user).replace('signature=', 'signature=x')
 
     const response = await client.post(path).withSession(session)
@@ -80,7 +92,7 @@ test.group('Email verification', (group) => {
   })
 
   test('a link stops working if the account email changes', async ({ client }) => {
-    const { session, user } = await signupAs(client, 'customer')
+    const { session, user } = await unverifiedCustomer(client)
     const path = signedVerificationPath(user)
     user.email = `changed-${string.uuid()}@test.com`
     await user.save()
@@ -90,7 +102,7 @@ test.group('Email verification', (group) => {
   })
 
   test('resend sends a new link, and is a no-op once verified', async ({ client }) => {
-    const { session, user } = await signupAs(client, 'customer')
+    const { session, user } = await unverifiedCustomer(client)
     const { mails } = mail.fake()
 
     const first = await client.post('/v1/account/email-verification').withSession(session)

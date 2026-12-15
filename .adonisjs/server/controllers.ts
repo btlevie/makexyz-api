@@ -5,6 +5,7 @@
 
 export const controllers = {
   AccessTokens: () => import('#controllers/access_tokens_controller'),
+  Account: () => import('#controllers/account_controller'),
   AccountOrders: () => import('#controllers/account_orders_controller'),
   AccountQuotes: () => import('#controllers/account_quotes_controller'),
   AccountRole: () => import('#controllers/account_role_controller'),
@@ -45,7 +46,6 @@ export const controllers = {
   Locations: () => import('#controllers/locations_controller'),
   Materials: () => import('#controllers/materials_controller'),
   MessageReports: () => import('#controllers/message_reports_controller'),
-  NewAccount: () => import('#controllers/new_account_controller'),
   NewCustomer: () => import('#controllers/new_customer_controller'),
   Orders: () => import('#controllers/orders_controller'),
   PaypalWebhooks: () => import('#controllers/paypal_webhooks_controller'),
@@ -55,6 +55,7 @@ export const controllers = {
   Quotes: () => import('#controllers/quotes_controller'),
   ServiceableCountries: () => import('#controllers/serviceable_countries_controller'),
   ShippingOptions: () => import('#controllers/shipping_options_controller'),
+  SignupConfirmations: () => import('#controllers/signup_confirmations_controller'),
   StripeWebhooks: () => import('#controllers/stripe_webhooks_controller'),
   VendorAddresses: () => import('#controllers/vendor_addresses_controller'),
   VendorConversations: () => import('#controllers/vendor_conversations_controller'),

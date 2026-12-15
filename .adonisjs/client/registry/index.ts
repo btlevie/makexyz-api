@@ -24,12 +24,6 @@ const routes = {
     tokens: [{"old":"/__transmit/unsubscribe","type":0,"val":"__transmit","end":""},{"old":"/__transmit/unsubscribe","type":0,"val":"unsubscribe","end":""}],
     types: placeholder as Registry['unsubscribe']['types'],
   },
-  'auth.new_account.store': {
-    methods: ["POST"],
-    pattern: '/v1/auth/signup',
-    tokens: [{"old":"/v1/auth/signup","type":0,"val":"v1","end":""},{"old":"/v1/auth/signup","type":0,"val":"auth","end":""},{"old":"/v1/auth/signup","type":0,"val":"signup","end":""}],
-    types: placeholder as Registry['auth.new_account.store']['types'],
-  },
   'auth.access_tokens.store': {
     methods: ["POST"],
     pattern: '/v1/auth/login',
@@ -41,6 +35,12 @@ const routes = {
     pattern: '/v1/auth/new-customer',
     tokens: [{"old":"/v1/auth/new-customer","type":0,"val":"v1","end":""},{"old":"/v1/auth/new-customer","type":0,"val":"auth","end":""},{"old":"/v1/auth/new-customer","type":0,"val":"new-customer","end":""}],
     types: placeholder as Registry['auth.new_customer.store']['types'],
+  },
+  'auth.signup_confirmations.confirm': {
+    methods: ["POST"],
+    pattern: '/v1/auth/signup-confirmations/:uuid',
+    tokens: [{"old":"/v1/auth/signup-confirmations/:uuid","type":0,"val":"v1","end":""},{"old":"/v1/auth/signup-confirmations/:uuid","type":0,"val":"auth","end":""},{"old":"/v1/auth/signup-confirmations/:uuid","type":0,"val":"signup-confirmations","end":""},{"old":"/v1/auth/signup-confirmations/:uuid","type":1,"val":"uuid","end":""}],
+    types: placeholder as Registry['auth.signup_confirmations.confirm']['types'],
   },
   'auth.invitations.show': {
     methods: ["GET","HEAD"],
@@ -83,6 +83,12 @@ const routes = {
     pattern: '/v1/account/logout',
     tokens: [{"old":"/v1/account/logout","type":0,"val":"v1","end":""},{"old":"/v1/account/logout","type":0,"val":"account","end":""},{"old":"/v1/account/logout","type":0,"val":"logout","end":""}],
     types: placeholder as Registry['profile.access_tokens.destroy']['types'],
+  },
+  'profile.account.destroy': {
+    methods: ["DELETE"],
+    pattern: '/v1/account',
+    tokens: [{"old":"/v1/account","type":0,"val":"v1","end":""},{"old":"/v1/account","type":0,"val":"account","end":""}],
+    types: placeholder as Registry['profile.account.destroy']['types'],
   },
   'profile.account_role.update': {
     methods: ["PUT"],

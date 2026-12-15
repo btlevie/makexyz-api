@@ -19,6 +19,7 @@ import { issueGrant } from '#services/project_grant_service'
 import { persistQuote } from '#services/quote_generation_service'
 import { autoQuoteProjectIfReady } from '#services/auto_quote_service'
 import ExpireAbandonedProjects from '#jobs/expire_abandoned_projects'
+import { signupCustomer } from '#tests/helpers/signup'
 
 /** Valid inline shipping-address fields, spread into a configure request body. */
 const validShippingAddress = {
@@ -233,7 +234,7 @@ async function createVendorWithCapability(technology: 'fdm' | 'sla' | 'sls', isP
 
 async function signupAndPromote(client: any, role: 'admin' | 'vendor' | 'customer') {
   const email = `${role}-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: role,
     lastName: 'User',
     email,

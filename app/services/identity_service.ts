@@ -1,8 +1,9 @@
 /**
  * Who a user is. Identity comes from records, not a role column:
  *
- * - a **customer** has a `customers` row (created lazily - signup and the
- *   first inquiry/claim create it);
+ * - a **customer** has a `customers` row that isn't archived (created
+ *   lazily - signup and the first upload/inquiry/claim create it; deleting
+ *   the account archives it, see account_archive_service.ts);
  * - a **vendor** has a `vendors` row (created by accepting a vendor
  *   invitation);
  * - an **admin** has an active `admins` row (revokedAt null).
@@ -17,6 +18,7 @@
  * Results are cached per request (a WeakMap keyed by the HttpContext), so
  * each lookup runs once.
  */
+import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import Admin from '#models/admin'
@@ -58,10 +60,44 @@ function stateFor(ctx: HttpContext, user: User): RequestState {
   return fresh
 }
 
+/**
+ * The user's customer record, unless it's archived (a deleted customer
+ * account). Use this - not Customer.findBy('userId') - wherever "the user's
+ * customer" is meant.
+ */
+export function activeCustomerOf(userId: number, trx?: TransactionClientContract) {
+  return Customer.query(trx ? { client: trx } : {})
+    .where('userId', userId)
+    .whereNull('archivedAt')
+    .first()
+}
+
+/**
+ * The user's customer record, creating it on first use. An archived one is
+ * brought back rather than duplicated - the user is acting as a customer
+ * again (a vendor buying, or linking guest orders), and their earlier
+ * history comes with it.
+ */
+export async function ensureCustomerFor(user: User): Promise<Customer> {
+  const existing = await Customer.query()
+    .where('userId', user.id)
+    .orderByRaw('archived_at is null desc')
+    .orderBy('id', 'desc')
+    .first()
+  if (!existing) {
+    return Customer.create({ userId: user.id, uuid: string.uuid() })
+  }
+  if (existing.archivedAt) {
+    existing.archivedAt = null
+    await existing.save()
+  }
+  return existing
+}
+
 /** The user's records, straight from the database (no request cache). */
 export async function identityFor(user: User): Promise<Identity> {
   const [customer, vendor, admin] = await Promise.all([
-    Customer.findBy('userId', user.id),
+    activeCustomerOf(user.id),
     Vendor.findBy('userId', user.id),
     Admin.query().where('userId', user.id).whereNull('revokedAt').first(),
   ])

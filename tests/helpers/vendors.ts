@@ -10,6 +10,7 @@ import VendorTaxDocument from '#models/vendor_tax_document'
 import VendorTechnologyCapability from '#models/vendor_technology_capability'
 import { createAddress } from '#services/address_service'
 import { makePayoutReady, setPayoutRate } from '#tests/helpers/payouts'
+import { signupCustomer } from '#tests/helpers/signup'
 
 /**
  * Vendor columns for a vendor that has already been through onboarding - what
@@ -70,7 +71,7 @@ export function withAdminAuth(session: Record<string, any>, user: User) {
  */
 export async function signupAs(client: any, role: 'admin' | 'customer') {
   const email = `${role}-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: role,
     lastName: 'User',
     email,

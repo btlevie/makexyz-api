@@ -35,7 +35,9 @@ export default class InvitationsController {
 
     try {
       const invitation = await findPendingInvitation(params.uuid)
-      const existingAccount = !!(await findUserByEmail(invitation.email))
+      // A deleted (archived) account accepts like a new one (invitation_service.ts).
+      const found = await findUserByEmail(invitation.email)
+      const existingAccount = !!found && !found.archivedAt
       return await serialize(
         PublicInvitationTransformer.transform(
           invitation,

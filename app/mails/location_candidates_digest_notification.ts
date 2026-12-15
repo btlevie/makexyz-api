@@ -1,4 +1,5 @@
 import { BaseMail } from '@adonisjs/mail'
+import { paragraph, renderEmail, subheading, table } from '#mails/layout'
 
 export interface CandidateDigestEntry {
   place: string
@@ -51,5 +52,32 @@ export default class LocationCandidatesDigestNotification extends BaseMail {
     }
     this.message.to(this.email)
     this.message.text(lines.join('\n').trimEnd())
+    renderEmail(this.message, {
+      heading: 'Searched places with no city page',
+      preheader: 'Places with real search demand in the last 90 days but no city page.',
+      body: [
+        paragraph(
+          'These places had real search demand in the last 90 days but no city page of their own. Create a page from a candidate or dismiss it in the admin portal.'
+        ),
+        ...this.groups.flatMap((group) => [
+          subheading(group.nearestPage ? `Near ${group.nearestPage}` : 'Not near any city page'),
+          table(
+            [
+              { label: 'Place' },
+              { label: 'Visitors', align: 'right' },
+              { label: 'Searches', align: 'right' },
+              { label: 'Example searches' },
+            ],
+            group.candidates.map((entry) => [
+              entry.reminder ? `${entry.place} (reminder)` : entry.place,
+              String(entry.sessions),
+              String(entry.searches),
+              entry.sampleQueries.map((query) => `"${query}"`).join(', ') || '—',
+            ])
+          ),
+        ]),
+      ],
+      footnote: 'Sent to MakeXYZ admins once a week.',
+    })
   }
 }

@@ -38,7 +38,7 @@ The database is organized to support each stage of this lifecycle while maintain
 
 The `users` table stores authentication for all system users. It has no role column: **what a user is comes from the records they hold** (`app/services/identity_service.ts`):
 
-* a **customer** if they have a `customers` row (created at signup, or lazily on first customer action);
+* a **customer** if they have a `customers` row that isn't archived (created when signup is confirmed, or lazily on first customer action);
 * a **vendor** if they have a `vendors` row;
 * an **admin** if they have an `admins` row with `revoked_at` null. The first admins are seeded; every later one comes through an admin invitation (`invitations.invited_by_id` records who granted it).
 
@@ -48,18 +48,23 @@ One user can be both a customer and a vendor. A session acts in **one role at a 
 
 **Suspension** is account-wide: `users.suspended_at` / `suspension_reason` block new buying in the customer role, and the user's vendor record is suspended with it (`account_suspension_service.ts`).
 
+**Signup is verified before the account exists.** `users.email` is unique, so an account created on an unchecked address would let anyone lock the real owner out of their own email. Customer signup therefore only stores a `pending_signups` row (details plus an already-hashed password, and the project whose grant the request carried) and emails a signed link (`${ACCOUNT_SIGNUP_CONFIRM_URL}?link=<signed API path>`, 24 hours). The user, their `customers` row and a verified email are created when the link is opened, and that browser is signed in. Pending signups never reserve the address: several may name one email and the first confirmed wins (confirming deletes the rest). The signup response is the same whether or not the email is registered; an address that already has an active account is emailed "you already have an account" instead of a link. See `app/services/signup_service.ts`.
+
+**Deleting an account archives it** (`account_archive_service.ts`). Orders, payments and ratings point at these rows, so they are kept: `customers.archived_at` hides the customer side (identity treats the user as having no customer record), and `users.archived_at` is set too when that was all the user had - a vendor or admin keeps their login. An archived user can't sign in, their tokens are deleted, and a session still holding them is dropped on its next request. Deletion is refused while any of the customer's orders is still open (not `delivered`, `refunded` or `cancelled`). Signing up again with the same email reactivates the archived rows once the link is confirmed - only the mailbox owner can bring the history back - and a vendor gets their customer side back by linking guest orders.
+
 Additional profile information is stored in the role-specific tables (`customers`, `vendors`), which allows role-specific integrations and metadata while keeping authentication centralized.
 
-`users.email_verified_at` records that the account holder proved they own their email: through a signed link emailed at signup (resendable), or by accepting an emailed invitation or confirming an emailed guest-claim link, either of which counts as proof on its own. Signup itself never checks the address. A verified email is required before a customer can message vendors (see Messaging). See `app/services/email_verification_service.ts`.
+`users.email_verified_at` records that the account holder proved they own their email: by confirming signup, accepting an emailed invitation or confirming an emailed guest-claim link, each of which counts as proof on its own. Accounts from before verify-first signup may still be unverified; they can request a verification link (resendable). A verified email is required before a customer can message vendors (see Messaging). See `app/services/email_verification_service.ts`.
 
 A `customers` row does not require a user. Instant-quote visitors never need an account: the moment they give an email (alongside the shipping address on quote configuration, or via "email this quote to me") a **guest customer** is created with `customers.email` set and `user_id` null, and one guest row is shared by every project the same email is given for. This is what lets an abandoned quote be followed up by email. Guest customers also record an explicit marketing opt-in (`marketing_opt_in`, default false, with `marketing_opt_in_updated_at` as evidence of when the choice last changed); follow-up campaigns only go to customers who opted in. An account's consent is never changed through these public, unverified guest endpoints.
 
 ### Guest customers and account claiming
 
-When a guest later creates an account, their guest work has to follow them. Matching by email alone is unsafe (anyone can sign up with someone else's email), so linking always needs proof:
+When a guest later creates an account, their guest work has to follow them. Matching by email alone is unsafe, so linking always needs proof:
 
-* **Same browser (grant):** a signup request carrying a project grant (`x-project-grant`) attaches *that one project* to the new account's customer, along with its orders, checkout sessions and quote shipping addresses. The grant proves nothing about the guest's other projects, so nothing else moves.
-* **Verified email (signed link):** if a guest customer with the same email holds projects, signup emails that address a signed link (`${ACCOUNT_CLAIM_URL}?link=<signed API path>`, 24 hours). Opening it **while signed in to that account** merges the guest into it: every project, order, address and checkout session moves to the account's customer, the more recent marketing choice is kept, and the guest row is deleted (so the link works once). Requiring the signed-in account blocks someone who signed up with a victim's email from pulling the victim's orders in if the victim clicks the link.
+* **Same browser (grant):** a signup request carrying a project grant (`x-project-grant`) attaches *that one project* to the new account's customer once signup is confirmed, along with its orders, checkout sessions and quote shipping addresses. The grant proves nothing about the guest's other projects, so nothing else moves.
+* **Confirmed signup:** confirming signup proves the mailbox, so a guest customer with the same email is merged into the new account right then: every project, order, address and checkout session moves to the account's customer, the more recent marketing choice is kept, and the guest row is deleted.
+* **Verified email (signed link):** guest work placed under the email *after* the account exists (quoting while signed out), or under a vendor's email, is linked by a signed link emailed to that address on request (`${ACCOUNT_CLAIM_URL}?link=<signed API path>`, 24 hours). Opening it **while signed in to that account** merges the guest the same way (so the link works once).
 
 Neither path ever takes work from a customer that already has an account. See `app/services/customer_claim_service.ts` and `app/services/guest_claim_service.ts`.
 

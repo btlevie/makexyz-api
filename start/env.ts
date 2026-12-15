@@ -230,6 +230,9 @@ export default await Env.create(new URL('../', import.meta.url), {
   | (customers get `${ACCOUNT_CLAIM_URL}?link=<signed API path>`).
   | ACCOUNT_VERIFY_EMAIL_URL is the frontend page that handles email
   | verification links, same `?link=<signed API path>` shape.
+  | ACCOUNT_SIGNUP_CONFIRM_URL is the frontend page that handles signup
+  | confirmation links (same shape); ACCOUNT_LOGIN_URL is the sign-in page,
+  | linked from the "you already have an account" email.
   */
   MAIL_MAILER: Env.schema.enum(['ses'] as const),
   MAIL_FROM_NAME: Env.schema.string(),
@@ -238,6 +241,10 @@ export default await Env.create(new URL('../', import.meta.url), {
   ACCOUNT_VERIFY_EMAIL_URL: Env.schema.string.optionalWhen(
     () => process.env.NODE_ENV !== 'production'
   ),
+  ACCOUNT_SIGNUP_CONFIRM_URL: Env.schema.string.optionalWhen(
+    () => process.env.NODE_ENV !== 'production'
+  ),
+  ACCOUNT_LOGIN_URL: Env.schema.string.optionalWhen(() => process.env.NODE_ENV !== 'production'),
 
   /*
   |----------------------------------------------------------

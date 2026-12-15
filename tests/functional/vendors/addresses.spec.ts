@@ -5,10 +5,11 @@ import Address from '#models/address'
 import User from '#models/user'
 import Vendor from '#models/vendor'
 import { activeVendorAttributes, withRole } from '#tests/helpers/vendors'
+import { signupCustomer } from '#tests/helpers/signup'
 
 async function signupVendor(client: any) {
   const email = `vendor-address-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Vendor',
     lastName: 'User',
     email,
@@ -90,7 +91,7 @@ test.group('Vendor | addresses', (group) => {
 
   test('a non-vendor account is forbidden', async ({ client }) => {
     const email = `customer-${string.uuid()}@test.com`
-    const signupResponse = await client.post('/v1/auth/new-customer').json({
+    const signupResponse = await signupCustomer(client, {
       firstName: 'Just',
       lastName: 'Customer',
       email,

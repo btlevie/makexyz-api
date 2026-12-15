@@ -14,6 +14,7 @@ import {
   signupAs,
   withRole,
 } from '#tests/helpers/vendors'
+import { signupCustomer } from '#tests/helpers/signup'
 
 /** A signed-in customer whose email is already verified - able to message vendors. */
 export async function verifiedCustomer(client: any) {
@@ -27,7 +28,7 @@ export async function verifiedCustomer(client: any) {
 /** A signed-in, active vendor (through the public signup for a session). */
 export async function activeVendor(client: any, displayName = 'Acme Print') {
   const email = `vendor-${string.uuid()}@test.com`
-  const response = await client.post('/v1/auth/new-customer').json({
+  const response = await signupCustomer(client, {
     firstName: 'Vendor',
     lastName: 'User',
     email,

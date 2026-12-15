@@ -55,7 +55,10 @@ test.group('Messaging: inquiries', (group) => {
   })
 
   test('an unverified customer cannot start an inquiry', async ({ client }) => {
-    const { session } = await signupAs(client, 'customer')
+    // Signup verifies the email now; an account from before that may not be.
+    const { session, user } = await signupAs(client, 'customer')
+    user.emailVerifiedAt = null
+    await user.save()
     const { vendor } = await activeVendor(client)
 
     const response = await startInquiry(client, session, vendor)

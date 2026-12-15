@@ -246,7 +246,9 @@ async function issue(invitation: Invitation): Promise<IssuedInvitation> {
   await invitation.save()
 
   const inviteUrl = inviteUrlFor(invitation)
-  const existingAccount = !!(await findUserByEmail(invitation.email))
+  // A deleted (archived) account accepts like a new one (acceptInvitation).
+  const found = await findUserByEmail(invitation.email)
+  const existingAccount = !!found && !found.archivedAt
 
   // TODO(mail): email `inviteUrl` to invitation.email (the invite to join
   // MakeXYZ as a <role>). Once this is sent, stop returning inviteUrl from the
@@ -371,10 +373,25 @@ export async function acceptInvitation(
 
     // Re-checked here, not just at invite time - someone may have signed up
     // with this email, or been given the record another way, since.
-    const existing = await assertInvitable(invitation.email, invitation.role, trx)
+    const found = await assertInvitable(invitation.email, invitation.role, trx)
+    // A deleted (archived) account can't sign in, so it's accepted like a new
+    // one - with a password - and brought back. The link proves the mailbox.
+    const archived = found?.archivedAt ? found : null
+    const existing = archived ? null : found
 
     let user: User
-    if (existing) {
+    if (archived) {
+      if (!input.password) throw new InvitationPasswordRequiredError()
+      user = archived
+      user.useTransaction(trx)
+      user.merge({
+        archivedAt: null,
+        password: input.password,
+        fullName: input.fullName ?? user.fullName,
+        emailVerifiedAt: user.emailVerifiedAt ?? DateTime.now(),
+      })
+      await user.save()
+    } else if (existing) {
       if (!signedInUser) throw new InvitationSignInRequiredError()
       if (signedInUser.id !== existing.id) throw new InvitationWrongAccountError()
       if (existing.isSuspended) throw new AccountSuspendedError()

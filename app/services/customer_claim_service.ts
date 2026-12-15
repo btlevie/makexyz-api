@@ -4,14 +4,14 @@
  * A guest (lead) customer - `user_id` null, see lead_customer_service.ts -
  * owns projects, quote addresses, checkout sessions and orders before the
  * person ever signs up. When they do, that work has to follow them. Matching
- * by email alone is unsafe (anyone can sign up with someone else's email), so
- * each entry point here is only ever called once the caller has proven
- * something:
+ * by email alone is unsafe, so each entry point here is only ever called once
+ * the caller has proven something:
  *
  * - claimProject: the signup request carried that project's grant (same
  *   browser) - proves this one project, nothing about the guest's others.
- * - mergeGuestCustomer: a signed link sent to the guest's email was opened by
- *   the logged-in account holder - proves the whole guest record.
+ * - mergeGuestCustomer: a signed link sent to the guest's email was opened -
+ *   the signup confirmation link (signup_service.ts), or a guest-claim link
+ *   opened by the logged-in account holder - proves the whole guest record.
  *
  * Both only ever take from a guest customer, never from another account.
  */
