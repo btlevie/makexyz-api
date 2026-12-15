@@ -242,6 +242,10 @@ test.group('Account | guest claims', (group) => {
     await customer.refresh()
     assert.isTrue(customer.marketingOptIn)
 
+    // The claim link proved the mailbox, so the email is verified too.
+    await user.refresh()
+    assert.isNotNull(user.emailVerifiedAt)
+
     // The guest is gone, so the same link can't be used twice.
     const again = await client
       .post(signedClaimPath(guest, user))
@@ -267,6 +271,8 @@ test.group('Account | guest claims', (group) => {
     response.assertStatus(403)
     await project.refresh()
     assert.equal(project.customerId, guest.id)
+    const intruder = await User.findByOrFail('email', 'intruder@example.com')
+    assert.isNull(intruder.emailVerifiedAt)
   })
 
   test("refuses a link for a guest whose email doesn't match the account", async ({
@@ -288,6 +294,9 @@ test.group('Account | guest claims', (group) => {
     response.assertStatus(403)
     await project.refresh()
     assert.equal(project.customerId, guest.id)
+    // A link for another email's guest proves nothing about this account's mailbox.
+    await user.refresh()
+    assert.isNull(user.emailVerifiedAt)
   })
 
   test('refuses a claim with a bad signature or without signing in', async ({ client, assert }) => {

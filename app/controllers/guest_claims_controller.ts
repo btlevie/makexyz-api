@@ -2,6 +2,7 @@ import string from '@adonisjs/core/helpers/string'
 import type { HttpContext } from '@adonisjs/core/http'
 import Customer from '#models/customer'
 import { GuestClaimNotAllowedError, mergeGuestCustomer } from '#services/customer_claim_service'
+import { markEmailVerified } from '#services/email_verification_service'
 import { GUEST_CLAIM_SIGNATURE_PURPOSE, sendGuestClaimEmail } from '#services/guest_claim_service'
 import { normalizeEmail } from '#services/invitation_service'
 import { AccountSuspendedError, forgetIdentity } from '#services/identity_service'
@@ -58,6 +59,10 @@ export default class GuestClaimsController {
     if (guest.email !== normalizeEmail(user.email)) {
       return response.forbidden({ error: 'This link belongs to a different account' })
     }
+
+    // The link was emailed to this address and opened by this account, which
+    // proves the mailbox as well as an email-verification link does.
+    await markEmailVerified(user)
 
     const customer = await Customer.firstOrCreate(
       { userId: user.id },
