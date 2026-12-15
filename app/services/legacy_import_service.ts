@@ -48,8 +48,11 @@ import {
   CityPageExistsError,
   createCityPage,
   findByCity,
+  foldLegacySlug,
 } from '#services/service_location_service'
 import { recomputeVendorAggregate } from '#services/vendor_rating_service'
+
+export { foldLegacySlug }
 
 export interface LegacyRatingRow {
   legacyId: number | string
@@ -197,13 +200,6 @@ export interface LocationImportSummary {
   existing: number
   postalCodesAdded: number
   invalid: { slug: unknown; reason: string }[]
-}
-
-/** `Tacoma-WA-98465` -> { slug: 'tacoma-wa', zip: '98465' }. */
-export function foldLegacySlug(slug: string): { slug: string; zip: string | null } {
-  const lower = slug.trim().toLowerCase()
-  const match = lower.match(/^(.*)-(\d{5})(?:-\d{4})?$/)
-  return match ? { slug: match[1], zip: match[2] } : { slug: lower, zip: null }
 }
 
 export async function importLegacyServiceLocations(

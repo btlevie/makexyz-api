@@ -8,8 +8,9 @@
  *    (vendor_ranking.ts) over every match - the ranking depends on all of
  *    them, and a few thousand vendors is one indexed query and a fast loop.
  * 3. Sort (score, then rating count, then uuid, so pages are stable), drop
- *    scores below the floor, paginate, and on the first page of an
- *    unfiltered located search insert one newcomer at position 5.
+ *    scores below the floor, paginate, and on the first page of a located
+ *    search without a technology or material filter insert one newcomer at
+ *    position 5.
  *
  * Results are always ranked around the searched point; the city page only
  * decides the title and canonical link. No coordinates or street address
@@ -197,7 +198,9 @@ export async function searchVendors(
   const onPage = ranked.slice(start, start + perPage)
   const pageEntries = onPage.map((entry) => ({ entry, featured: false }))
 
-  const unfiltered = !input.service && !input.technology && !input.materialUuid
+  // A service alone keeps the newcomer (each service page is its own
+  // directory, as on the legacy site); technology and material drop it.
+  const unfiltered = !input.technology && !input.materialUuid
   if (page === 1 && unfiltered && location.center) {
     const newcomer = pickNewcomer(ranked, onPage, context.random ?? Math.random)
     if (newcomer) {

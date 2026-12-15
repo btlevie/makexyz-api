@@ -424,11 +424,33 @@ export async function listIndexable(): Promise<ServiceLocation[]> {
     .orderBy('city', 'asc')
 }
 
+/** `Tacoma-WA-98465` -> { slug: 'tacoma-wa', zip: '98465' }. */
+export function foldLegacySlug(slug: string): { slug: string; zip: string | null } {
+  const lower = slug.trim().toLowerCase()
+  const match = lower.match(/^(.*)-(\d{5})(?:-\d{4})?$/)
+  return match ? { slug: match[1], zip: match[2] } : { slug: lower, zip: null }
+}
+
+/**
+ * The page a legacy ZIP-suffixed slug (`kansas-city-mo-64012`) folded into on
+ * import: the US page holding that ZIP, when its state matches the slug's.
+ * The legacy site's city-plus-ZIP URLs still carry search traffic, and their
+ * ZIPs became postal codes of a page whose slug may differ from the prefix.
+ */
+async function findByLegacyZipSlug(slug: string): Promise<ServiceLocation | null> {
+  const { slug: citySlug, zip } = foldLegacySlug(slug)
+  if (!zip) return null
+  const page = await findByPostalCode('US', zip)
+  const state = citySlug.split('-').at(-1)
+  if (!page || !state || page.state?.trim().toLowerCase() !== state) return null
+  return page
+}
+
 /** A city page and, when it isn't indexable itself, the nearest one that is (its canonical target). */
 export async function showLocation(
   slug: string
 ): Promise<{ location: ServiceLocation; nearestIndexable: ServiceLocation | null }> {
-  const location = await ServiceLocation.findBy('slug', slug)
+  const location = (await ServiceLocation.findBy('slug', slug)) ?? (await findByLegacyZipSlug(slug))
   if (!location) throw new LocationNotFoundError()
   if (location.isIndexable) return { location, nearestIndexable: null }
   const nearest = await nearestIndexable(await ensureCoordinates(location.placeId))

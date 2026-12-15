@@ -155,7 +155,13 @@ test.group('Vendor directory | search', (group) => {
     assert.sameMembers([...pageOne, ...pageTwo], [...rated.map((v) => v.uuid), newcomer.uuid])
     assert.isTrue(dataOf(second).vendors.every((card: any) => !card.featuredNewcomer))
 
-    // Filtered searches get no newcomer.
+    // A service alone keeps the newcomer (each service has its own pages)...
+    const printing = await search(client, { ...AUSTIN_POINT, perPage: 4, service: 'printing' })
+    assert.lengthOf(dataOf(printing).vendors, 5)
+    assert.equal(dataOf(printing).vendors[4].uuid, newcomer.uuid)
+    assert.isTrue(dataOf(printing).vendors[4].featuredNewcomer)
+
+    // ...but technology and material filters drop it.
     const filtered = await search(client, { ...AUSTIN_POINT, perPage: 4, technology: 'fdm' })
     assert.lengthOf(dataOf(filtered).vendors, 4)
   })
@@ -388,6 +394,27 @@ test.group('Vendor directory | city pages', (group) => {
 
     const missing = await client.get('/v1/locations/nowhere-zz')
     missing.assertStatus(404)
+  })
+
+  test('a legacy ZIP-suffixed slug resolves to the page holding that ZIP', async ({
+    client,
+    assert,
+  }) => {
+    await austinPage()
+
+    // The prefix needn't be the page's own slug: the ZIP decides, the state must agree.
+    const zip = await client.get('/v1/locations/Austin-Downtown-TX-78701')
+    zip.assertStatus(200)
+    assert.equal(dataOf(zip).location.slug, 'austin-tx')
+
+    const plusFour = await client.get('/v1/locations/austin-tx-78701-1234')
+    plusFour.assertStatus(200)
+    assert.equal(dataOf(plusFour).location.slug, 'austin-tx')
+
+    const otherState = await client.get('/v1/locations/austin-ca-78701')
+    otherState.assertStatus(404)
+    const unknownZip = await client.get('/v1/locations/austin-tx-99999')
+    unknownZip.assertStatus(404)
   })
 })
 
