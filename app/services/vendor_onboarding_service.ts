@@ -18,6 +18,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import type { MultipartFile } from '@adonisjs/core/bodyparser'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
+import storageConfig from '#config/storage'
 import env from '#start/env'
 import Address from '#models/address'
 import AuditEvent from '#models/audit_event'
@@ -604,7 +605,7 @@ export async function uploadTaxDocument(
   }
 
   const documentUuid = string.uuid()
-  const storageKey = `${env.get('S3_FILE_STORAGE_KEY')}/vendors/${vendor.uuid}/tax/${documentUuid}.pdf`
+  const storageKey = taxFormStorageKey(vendor.uuid, documentUuid)
   await input.file.moveToDisk(storageKey)
 
   return db.transaction(async (trx) => {
@@ -622,6 +623,17 @@ export async function uploadTaxDocument(
       { client: trx }
     )
   })
+}
+
+/**
+ * Where a vendor's tax form is stored: its own top-level prefix, outside
+ * S3_FILE_STORAGE_KEY (project files, attachments, images), one folder per
+ * vendor. Tax forms hold TINs/SSNs, so keeping them apart lets the bucket
+ * policy treat them separately. The key is saved on the document row, so
+ * changing the prefix only affects new uploads.
+ */
+export function taxFormStorageKey(vendorUuid: string, documentUuid: string): string {
+  return `${storageConfig.taxFormsPrefix}/${vendorUuid}/${documentUuid}.pdf`
 }
 
 /** onboarding -> pending_review, once the vendor's own checklist is complete. */

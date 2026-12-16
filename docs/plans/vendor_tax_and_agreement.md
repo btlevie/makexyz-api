@@ -6,7 +6,7 @@ Status: **built** (2026-12-15). `docs/VENDOR_ONBOARDING.md` is now the reference
 2. the agreement version is required for the app to start;
 3. an effective date for each agreement version;
 4. re-acceptance emails (notice, earlier-date notice, reminder), sent by a job;
-5. Stripe payouts for non-US vendors;
+5. Stripe payouts for non-US vendors (built, then narrowed back to US only - see section 5);
 6. bringing existing vendors' Stripe and PayPal payout details over from the legacy app.
 
 `docs/VENDOR_ONBOARDING.md` must be updated in the same change as any of this.
@@ -129,6 +129,8 @@ Adding them needs a `database/schema.ts` regeneration through a throwaway Postgr
 ---
 
 ## 5. Stripe payouts for non-US vendors
+
+> **Outcome (2026-12-16): Stripe stays US only.** Built as below, then reversed after checking Stripe's current docs: cross-border payouts from a US platform only reach Canada, the UK, the EEA and Switzerland; they can't go to `recipient`-agreement accounts at all; and the `full` agreement can require `card_payments`, which makes the vendor a merchant. Neither fits our model. `config/payouts.ts` lists only `US`, the recipient-agreement code was removed, and non-US vendors use PayPal. What stayed: the address check before Stripe onboarding, `vendors.stripe_account_country`, the moved-country flag (now cleared by connecting PayPal), and `payoutOptions` in the onboarding payload. Alternatives considered (Stripe Global Payouts, BILL, Trolley/Tipalti, Column) are summarized in `docs/VENDOR_ONBOARDING.md` › Payout country. The rest of this section is the original plan, kept for the record.
 
 **Today:** `RealStripeConnectClient.createExpressAccount` hard-codes `country: 'US'` (`stripe_connect_service.ts`). That's our choice, not a Stripe limit; the commit that added it (`781f81f`) gives no reason. Non-US vendors can only use PayPal.
 
@@ -287,7 +289,7 @@ If the web service is rolled first, the new tasks fail to start and ECS keeps th
 - Tax: each country/form/classification combination, upload with no address, address moved to another country.
 - Agreement version required: env validation fails without `VENDOR_AGREEMENT_VERSION` (or with an empty value); the removed "not configured" paths are gone from the tests.
 - Effective date: early acceptance, gate before and after the date, new vendors must sign the upcoming version, invalid env value.
-- Non-US Stripe: account created with the vendor's country and the recipient agreement; unsupported country and missing address refused; address moved to another country flags the payout method; reconnecting creates a new account.
+- Stripe country (as built after the US-only change): US account created; non-US countries and a missing address refused; moving abroad flags the payout method until PayPal is connected; moving back clears it.
 - Legacy payout accounts (fake Stripe and PayPal clients):
   - import: Stripe accounts not on our platform dropped and reported while the rest of the row imports; duplicate emails and Stripe accounts in the file skipped; refuses to run when the table already has rows; a failure part-way leaves the table empty;
   - accepting an invitation claims the row in the same transaction, for a new user and for a signed-in existing account; a claimed row isn't claimed again;

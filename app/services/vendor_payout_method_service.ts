@@ -15,11 +15,11 @@
  * Switching rails keeps the other rail's account, so switching back doesn't
  * need re-onboarding.
  *
- * A Stripe account's country is fixed, and comes from the vendor's default
- * business address: non-US vendors get a cross-border payouts account where
- * Stripe supports their country (config/payouts.ts), PayPal otherwise. If the
- * business moves country, the Stripe method is flagged until the vendor
- * reconnects, which creates an account in the new country.
+ * Stripe is only for vendors whose default business address is in a country
+ * listed in config/payouts.ts - the US (see there for why); everyone else
+ * uses PayPal. A Stripe account's country is fixed, so a vendor whose
+ * business moves out of it is flagged until they connect PayPal (or a Stripe
+ * account in a supported country).
  */
 import { DateTime } from 'luxon'
 import payoutsConfig from '#config/payouts'
@@ -77,7 +77,8 @@ export class StripeCountryError extends Error {
 }
 
 /** The payout method error set when the business address moves away from the Stripe account's country. */
-export const STRIPE_COUNTRY_MOVED_ERROR = 'Your business moved country - reconnect your payouts'
+export const STRIPE_COUNTRY_MOVED_ERROR =
+  "Your business moved out of your Stripe account's country - connect PayPal to keep getting paid"
 
 export function stripeSupportsCountry(country: string): boolean {
   return payoutsConfig.stripeCountries.includes(country.toUpperCase())
@@ -156,8 +157,9 @@ export async function startStripeOnboarding(vendor: Vendor): Promise<string> {
     )
   }
 
-  // A Stripe account can't change country, so a vendor who moved gets a new
-  // one; the old account keeps whatever it was already paid.
+  // A Stripe account can't change country, so a vendor who moved (between
+  // supported countries) gets a new one; the old account keeps whatever it
+  // was already paid.
   if (!vendor.stripeAccountId || stripeAccountCountry(vendor) !== country) {
     await vendor.load('user')
     const { accountId } = await client.createExpressAccount({
@@ -290,8 +292,8 @@ async function stripeCountryMismatch(vendor: Vendor): Promise<boolean> {
 /**
  * Called after any change to the vendor's addresses. A vendor paid by Stripe
  * whose business address moved to another country is flagged - acceptance
- * blocked, payouts held - until they reconnect. Moving back clears the flag
- * and re-queues held payouts.
+ * blocked, payouts held - until they connect PayPal. Moving back clears the
+ * flag and re-queues held payouts.
  */
 export async function checkStripeCountry(vendor: Vendor): Promise<void> {
   if (vendor.payoutProvider !== 'stripe' || !vendor.stripeAccountId) return

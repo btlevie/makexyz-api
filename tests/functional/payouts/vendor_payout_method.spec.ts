@@ -207,11 +207,8 @@ test.group('Payouts | vendor payout method', (group) => {
     response.assertStatus(409)
   })
 
-  test('a non-US vendor in a supported country gets a cross-border Stripe account', async ({
-    client,
-    assert,
-  }) => {
-    const { session, vendor } = await signupVendor(client, 'DE')
+  test('a US vendor gets a US Stripe account', async ({ client, assert }) => {
+    const { session, vendor } = await signupVendor(client, 'US')
 
     const response = await client
       .post('/v1/vendor/payout-method/stripe/onboarding')
@@ -219,17 +216,31 @@ test.group('Payouts | vendor payout method', (group) => {
 
     response.assertStatus(200)
     await vendor.refresh()
-    assert.equal(vendor.stripeAccountCountry, 'DE')
-    assert.equal(fakeStripeConnectClient.accounts.get(vendor.stripeAccountId!)?.country, 'DE')
+    assert.equal(vendor.stripeAccountCountry, 'US')
+    assert.equal(fakeStripeConnectClient.accounts.get(vendor.stripeAccountId!)?.country, 'US')
 
     const onboarding = await client.get('/v1/vendor/onboarding').withSession(session)
     assert.deepEqual((onboarding.body() as any).data.payoutOptions, {
-      businessCountry: 'DE',
+      businessCountry: 'US',
       availableProviders: ['stripe', 'paypal'],
     })
   })
 
-  test('Stripe needs a business address in a supported country', async ({ client, assert }) => {
+  test('Stripe needs a US business address - everyone else uses PayPal', async ({
+    client,
+    assert,
+  }) => {
+    // Europe and Canada included: Stripe only supports transfers-only
+    // accounts for us in the US (config/payouts.ts).
+    for (const country of ['CA', 'DE', 'GB']) {
+      const vendor = await signupVendor(client, country)
+      const response = await client
+        .post('/v1/vendor/payout-method/stripe/onboarding')
+        .withSession(vendor.session)
+      response.assertStatus(422)
+      assert.equal((response.body() as any).code, 'country_unsupported')
+    }
+
     const unsupported = await signupVendor(client, 'BR')
     const refused = await client
       .post('/v1/vendor/payout-method/stripe/onboarding')
@@ -254,7 +265,7 @@ test.group('Payouts | vendor payout method', (group) => {
     assert.equal(fakeStripeConnectClient.accounts.size, 0)
   })
 
-  test('moving country flags Stripe payouts until the vendor reconnects', async ({
+  test('moving abroad flags Stripe payouts until the vendor connects PayPal', async ({
     client,
     assert,
   }) => {
@@ -277,15 +288,22 @@ test.group('Payouts | vendor payout method', (group) => {
     assert.equal(flaggedData.status, 'needs_attention')
     assert.equal(flaggedData.error, STRIPE_COUNTRY_MOVED_ERROR)
 
-    // Reconnecting makes a new account in the new country.
-    await client.post('/v1/vendor/payout-method/stripe/onboarding').withSession(session)
+    // Stripe can't follow them to Canada.
+    const reconnect = await client
+      .post('/v1/vendor/payout-method/stripe/onboarding')
+      .withSession(session)
+    reconnect.assertStatus(422)
+    assert.equal((reconnect.body() as any).code, 'country_unsupported')
     await vendor.refresh()
-    assert.notEqual(vendor.stripeAccountId, usAccount)
-    assert.equal(vendor.stripeAccountCountry, 'CA')
+    assert.equal(vendor.stripeAccountId, usAccount)
 
-    fakeStripeConnectClient.setPayoutsEnabled(vendor.stripeAccountId!, true)
-    const ready = await client.get('/v1/vendor/payout-method').withSession(session)
-    assert.equal((ready.body().data as Record<string, any>).status, 'ready')
+    // Connecting PayPal fixes it.
+    const state = await startPaypal(client, session)
+    const connected = await completePaypal(client, session, { code: 'fake-code', state })
+    connected.assertStatus(200)
+    const ready = connected.body().data as Record<string, any>
+    assert.equal(ready.provider, 'paypal')
+    assert.equal(ready.status, 'ready')
   })
 
   test('moving back to the account country clears the flag', async ({ client, assert }) => {

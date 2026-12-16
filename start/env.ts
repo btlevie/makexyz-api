@@ -283,7 +283,7 @@ export default await Env.create(new URL('../', import.meta.url), {
   |
   | ATTACHMENT_SCANNER: 'guardduty' reads GuardDuty Malware Protection for
   | S3's result tag on each upload (enable it on the bucket for the
-  | `${S3_FILE_STORAGE_KEY}/quarantine/` prefix). 'disabled' (the default,
+  | `quarantine/` prefix, see config/storage.ts). 'disabled' (the default,
   | for local dev) sends every attachment to a person instead.
   */
   MESSAGES_URL: Env.schema.string.optionalWhen(() => process.env.NODE_ENV !== 'production'),
@@ -332,7 +332,7 @@ export default await Env.create(new URL('../', import.meta.url), {
   | dev) sends every image to a person instead.
   |
   | PUBLIC_ASSET_BASE_URL serves approved vendor images from a public-read
-  | prefix (`${S3_FILE_STORAGE_KEY}/public/`, e.g. through CloudFront) as
+  | prefix (`public/`, e.g. through CloudFront) as
   | `${PUBLIC_ASSET_BASE_URL}/<key>`. Unset, image URLs are short-lived
   | presigned GETs instead.
   */

@@ -572,7 +572,7 @@ Where the build differs from the plan text above:
   - `vendor_services.admin_disabled_at` stops a vendor re-enabling a service an admin turned off.
   - `moderation_cases` gets `subject_type` / `subject_id` as well as `moderation_evaluations`.
 - **Profile text moderation** uses a new `ConversationKind` of `profile`, so thread-only rules (cold pitch, quote phase) skip it. Hold, review and escalate decisions all go to a person; profiles get no LLM pass. A restricted vendor's edits always go to review, as their messages do.
-- **Image serving.** Approved images are re-encoded to WebP under `${S3_FILE_STORAGE_KEY}/public/`. With `PUBLIC_ASSET_BASE_URL` set (a public-read prefix or CloudFront) they're linked directly; without it they're 1-hour presigned GETs. The bucket policy and CloudFront aren't set up yet.
+- **Image serving.** Approved images are re-encoded to WebP under the bucket's top-level `public/` prefix (`config/storage.ts`). With `PUBLIC_ASSET_BASE_URL` set (a public-read prefix or CloudFront) they're linked directly; without it they're 1-hour presigned GETs. The bucket policy and CloudFront aren't set up yet.
 - **Search logging** records the first page of each search only, so paging doesn't inflate demand.
 - **Coordinate rounding.** 3 decimal places is about 100 m, not 1 km. Searcher coordinates are rounded to 3 places before use, and search events keep 2 places (about 1 km).
 

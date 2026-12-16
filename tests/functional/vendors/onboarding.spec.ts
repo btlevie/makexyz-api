@@ -426,10 +426,8 @@ test.group('Vendors | onboarding', (group) => {
 
     const document = await VendorTaxDocument.findByOrFail('uuid', data.taxDocument.uuid)
     assert.equal(document.vendorId, vendor.id)
-    assert.match(
-      document.storageKey,
-      new RegExp(`/vendors/${vendor.uuid}/tax/${document.uuid}\\.pdf$`)
-    )
+    // Its own folder per vendor, never under the project files prefix.
+    assert.equal(document.storageKey, `tax-forms/${vendor.uuid}/${document.uuid}.pdf`)
     disk.assertExists(document.storageKey)
   })
 

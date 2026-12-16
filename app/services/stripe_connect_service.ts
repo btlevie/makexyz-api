@@ -19,8 +19,8 @@ export class StripeConnectError extends Error {
 
 export interface StripeConnectClient {
   /**
-   * `country` is fixed for the account's life. Non-US accounts are
-   * cross-border payouts accounts (transfers only, `recipient` agreement).
+   * `country` is fixed for the account's life. Only countries in
+   * config/payouts.ts (US) are ever passed.
    */
   createExpressAccount(params: {
     email: string | null
@@ -57,15 +57,11 @@ export class RealStripeConnectClient implements StripeConnectClient {
     vendorUuid: string
     country: string
   }): Promise<{ accountId: string }> {
-    const crossBorder = params.country !== 'US'
     const account = await this.client.accounts.create({
       type: 'express',
       country: params.country,
       email: params.email ?? undefined,
       capabilities: { transfers: { requested: true } },
-      // A US platform pays a non-US account through cross-border payouts,
-      // which needs the recipient agreement (transfers, no card payments).
-      ...(crossBorder ? { tos_acceptance: { service_agreement: 'recipient' } } : {}),
       metadata: { vendorUuid: params.vendorUuid },
     })
     return { accountId: account.id }

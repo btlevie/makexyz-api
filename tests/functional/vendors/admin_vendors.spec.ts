@@ -89,7 +89,13 @@ test.group('Vendors | admin review', (group) => {
     )
     assert.isString(row.user.email)
     // Payout summary for the admin portal: status and hold period, never account ids.
-    assert.deepEqual(Object.keys(row.payout).sort(), ['error', 'holdDays', 'provider', 'status'])
+    assert.deepEqual(Object.keys(row.payout).sort(), [
+      'accountOnFile',
+      'error',
+      'holdDays',
+      'provider',
+      'status',
+    ])
     assert.isNull(row.payout.holdDays)
     assert.notProperty(row.payout, 'stripeAccountId')
     await expectStatus(

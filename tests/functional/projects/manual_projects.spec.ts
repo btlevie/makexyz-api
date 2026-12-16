@@ -53,7 +53,7 @@ async function sentAttachment(
     .firstOrFail()
   const uuid = string.uuid()
   const extname = (options.fileName ?? 'bracket.stl').split('.').pop()!
-  const storageKey = `projects/conversations/${conversation.uuid}/${uuid}.${extname}`
+  const storageKey = `conversations/${conversation.uuid}/${uuid}.${extname}`
   const bytes = Buffer.from('solid bracket\nendsolid bracket\n')
   const status = options.status ?? 'clean'
   await drive.use('s3').put(storageKey, bytes)
@@ -65,7 +65,7 @@ async function sentAttachment(
     extname,
     contentType: 'model/stl',
     sizeBytes: bytes.length,
-    quarantineKey: `projects/quarantine/conversations/${conversation.uuid}/${uuid}.${extname}`,
+    quarantineKey: `quarantine/conversations/${conversation.uuid}/${uuid}.${extname}`,
     storageKey: status === 'clean' || status === 'review' ? storageKey : null,
     status,
   })

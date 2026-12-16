@@ -12,7 +12,7 @@
  * 4. Rekognition DetectModerationLabels checks the image (image_moderator.ts),
  *    and any QR code in it goes through the text rules (contact details,
  *    links) like a message would.
- * 5. Only then is it approved and served, from `${S3_FILE_STORAGE_KEY}/public/`.
+ * 5. Only then is it approved and served, from `public/` (config/storage.ts).
  *
  * Anything a check couldn't vouch for (no malware verdict, Rekognition
  * unavailable, text needing a look) goes to a person as a vendor_image case.
@@ -23,6 +23,7 @@ import drive from '@adonisjs/drive/services/main'
 import { DateTime } from 'luxon'
 import sharp from 'sharp'
 import env from '#start/env'
+import storageConfig from '#config/storage'
 import ScanVendorImage from '#jobs/scan_vendor_image'
 import ModerationCase from '#models/moderation_case'
 import type Vendor from '#models/vendor'
@@ -65,16 +66,12 @@ export interface ImageUrls {
   thumbnailUrl: string | null
 }
 
-function root() {
-  return env.get('S3_FILE_STORAGE_KEY')
-}
-
 function quarantineKeyFor(vendor: Vendor, uuid: string, extname: string) {
-  return `${root()}/quarantine/vendors/${vendor.uuid}/images/${uuid}.${extname}`
+  return `${storageConfig.quarantinePrefix}/vendors/${vendor.uuid}/images/${uuid}.${extname}`
 }
 
 function publicKeyFor(vendorUuid: string, uuid: string, variant: 'display' | 'thumb') {
-  return `${root()}/public/vendors/${vendorUuid}/images/${uuid}${variant === 'thumb' ? '_thumb' : ''}.webp`
+  return `${storageConfig.publicPrefix}/vendors/${vendorUuid}/images/${uuid}${variant === 'thumb' ? '_thumb' : ''}.webp`
 }
 
 function extensionOf(fileName: string): VendorImageExtension | null {

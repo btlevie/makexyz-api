@@ -5,7 +5,7 @@
  * webhook to provision. See attachment_service.ts for when this is asked.
  *
  * Infra: enable Malware Protection for S3 on the bucket, scoped to
- * `${S3_FILE_STORAGE_KEY}/quarantine/`, with tagging on; the app's role needs
+ * `quarantine/` (config/storage.ts: attachments and vendor images), with tagging on; the app's role needs
  * s3:GetObjectTagging there.
  */
 import { GetObjectTaggingCommand, S3Client } from '@aws-sdk/client-s3'

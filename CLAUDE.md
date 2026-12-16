@@ -64,9 +64,10 @@ This is the single most important pattern in the codebase and is **not** standar
 
 ## File storage
 
-- File uploads go through `@adonisjs/drive` (S3-backed, see `config/drive.ts`); the only configured disk is `s3` (`DRIVE_DISK=s3`, private visibility). Storage keys are built as `${S3_FILE_STORAGE_KEY}/${projectUuid}/${fileUuid}.${extname}` — follow this convention for new project-scoped uploads rather than inventing a new key scheme.
+- File uploads go through `@adonisjs/drive` (S3-backed, see `config/drive.ts`); the only configured disk is `s3` (`DRIVE_DISK=s3`, private visibility). Each kind of file has its own top-level prefix (`config/storage.ts`). Project files are `${S3_FILE_STORAGE_KEY}/${projectUuid}/${fileUuid}.${extname}` — follow this convention for new project-scoped uploads rather than inventing a new key scheme. Anything that isn't a project file gets its own prefix in `config/storage.ts`, never one under `S3_FILE_STORAGE_KEY`.
+- Vendor tax forms (W-9/W-8) are `tax-forms/${vendorUuid}/${documentUuid}.pdf` (`taxFormStorageKey` in `vendor_onboarding_service.ts`).
 - Allowed upload extensions for project files are enumerated in `app/validators/project_file.ts` (`ALLOWED_EXTENSIONS`) — this is a 3D-manufacturing file whitelist (STL, OBJ, STEP, etc.), not a generic upload allowlist.
-- Message attachments and vendor profile images are the untrusted-upload paths. The browser PUTs to a presigned URL under `${S3_FILE_STORAGE_KEY}/quarantine/conversations/...`, and a file is only served from `${S3_FILE_STORAGE_KEY}/conversations/...` after scanning (`app/services/attachment_service.ts`, `ATTACHMENT_EXTENSIONS` in `attachment_inspection.ts`). Vendor images (`app/services/vendor_image_service.ts`) follow the same shape: quarantine under `${S3_FILE_STORAGE_KEY}/quarantine/vendors/...`, then re-encoded and Rekognition-checked before they're written to `${S3_FILE_STORAGE_KEY}/public/vendors/...`. Never serve or presign anything under `quarantine/`.
+- Message attachments and vendor profile images are the untrusted-upload paths. The browser PUTs to a presigned URL under `quarantine/conversations/...`, and a file is only served from `conversations/...` after scanning (`app/services/attachment_service.ts`, `ATTACHMENT_EXTENSIONS` in `attachment_inspection.ts`). Vendor images (`app/services/vendor_image_service.ts`) follow the same shape: quarantine under `quarantine/vendors/...`, then re-encoded and Rekognition-checked before they're written to `public/vendors/...`. Never serve or presign anything under `quarantine/`.
 
 ## Mail
 

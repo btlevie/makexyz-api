@@ -181,7 +181,7 @@ Both checklists are computed on the fly by `app/services/vendor_onboarding_servi
 | `capabilities` | Something is offered: at least one capability is `requested` or `approved`, **or** at least one offered service is `requested` or `approved` | `PUT /v1/vendor/onboarding/capabilities` or `PUT /v1/vendor/profile/services` |
 | `agreement` | `agreementVersion` equals the current `VENDOR_AGREEMENT_VERSION`, even before its effective date (see Agreement versions) | `POST /v1/vendor/onboarding/agreement` |
 | `tax` | A default business address exists, `taxClassification` is set, the latest tax document isn't rejected, and the form fits the address's country (see Tax documents) | `PUT /v1/vendor/onboarding/tax` |
-| `payout_method` | The payout method is ready (Stripe payouts enabled, or PayPal connected, with no `payoutMethodError`). The detail names what's left with legacy payout details, and says to use PayPal where Stripe isn't available | `/v1/vendor/payout-method/*` |
+| `payout_method` | The payout method is ready (Stripe payouts enabled, or PayPal connected, with no `payoutMethodError`). The detail names what's left with legacy payout details, and says to use PayPal outside the US | `/v1/vendor/payout-method/*` |
 
 ## Admin checklist (the admin completes these during review)
 
@@ -264,7 +264,7 @@ Every endpoint returns the **onboarding payload**:
 
 **Reused, unchanged:**
 * `/v1/vendor/addresses` (CRUD). The `address` item needs a default one. Its country decides the tax form and the payout providers.
-* `/v1/vendor/payout-method/*` (Stripe / PayPal connect). `POST …/stripe/onboarding` answers `422 { error, code }` with `address_required` (no default business address) or `country_unsupported` (Stripe isn't available there: use PayPal).
+* `/v1/vendor/payout-method/*` (Stripe / PayPal connect). `POST …/stripe/onboarding` answers `422 { error, code }` with `address_required` (no default business address) or `country_unsupported` (the business isn't in the US: use PayPal).
 
 `effectiveAt` is when the current agreement version starts gating orders and quotes, or `null` when it already does. `payoutOptions.availableProviders` is both providers when there's no address yet. `paypalEmailHint` is masked (`s•••@example.com`).
 
@@ -395,7 +395,7 @@ Suspension is account-wide: the vendor's user is suspended too (`users.suspended
 
 ## Tax documents
 
-* PDF only, at most 10 MB, stored on the private `s3` disk at `${S3_FILE_STORAGE_KEY}/vendors/${vendorUuid}/tax/${documentUuid}.pdf`.
+* PDF only, at most 10 MB, stored on the private `s3` disk at `tax-forms/${vendorUuid}/${documentUuid}.pdf` (`taxFormStorageKey`, prefix in `config/storage.ts`). That's a top-level prefix of its own, outside the project files' `S3_FILE_STORAGE_KEY`, so the bucket policy can restrict tax forms separately. Each document row stores its key, so changing the prefix only affects new uploads.
 * Admins download through a short-lived (5-minute) signed S3 link (`GET …/tax/document`). The storage key never appears in API payloads, and the vendor-facing API has no download endpoint.
 * Stripe Express collects tax information itself. The upload is still required for every vendor, so MakeXYZ has one consistent record regardless of payout rail.
 * **The form must fit the country of the default business address**, so the upload needs that address first (`422 address_required`):
@@ -405,10 +405,10 @@ Suspension is account-wide: the vendor's user is suspended too (`users.suspended
 
 ## Payout country
 
-* A Stripe account's country is fixed. It's taken from the default business address when the account is created, and stored in `vendors.stripe_account_country`.
-* US vendors get an ordinary Express account. Vendors in another country listed in `config/payouts.ts` (`stripeCountries`, kept in step with Stripe's cross-border payouts list) get a cross-border one (`recipient` service agreement, transfers only). Anywhere else, Stripe is refused and the vendor uses PayPal.
-* Transfers stay in USD. Stripe converts on the vendor's side.
-* **Moving country:** after any vendor address change, `checkStripeCountry` flags a Stripe vendor whose default address is now in another country (`payoutMethodError`: "Your business moved country - reconnect your payouts"). Acceptance is blocked and payouts are held. Stripe re-enabling payouts doesn't clear it. Reconnecting creates an account in the new country, and moving back clears it.
+* **Stripe is for US vendors only** (`config/payouts.ts`, `stripeCountries: ['US']`). Vendors whose default business address is anywhere else are paid through PayPal, and the onboarding payload offers them only PayPal.
+* Why: a US platform can only send transfers to accounts in Canada, the UK, the EEA and Switzerland, and only under Stripe's `full` service agreement, which can require the `card_payments` capability and make the vendor a merchant in Stripe's eyes. The transfers-only `recipient` agreement can't receive cross-border payouts. Neither fits our model of taking the payment and paying the vendor. Stripe Global Payouts, BILL, Trolley/Tipalti and a bank API (Column) were also considered and set aside for now (licensing, or work we'd own).
+* A Stripe account's country is fixed. It's taken from the default business address when the account is created, and stored in `vendors.stripe_account_country`. Transfers are in USD.
+* **Moving abroad:** after any vendor address change, `checkStripeCountry` flags a Stripe vendor whose default address is now in another country (`payoutMethodError`: "Your business moved out of your Stripe account's country - connect PayPal to keep getting paid"). Acceptance is blocked and payouts are held. Stripe re-enabling payouts doesn't clear it. Connecting PayPal or moving back clears it, and held payouts re-queue.
 
 ## Legacy payout accounts
 
@@ -455,7 +455,7 @@ The vendor's public location is the city, state and country of its **default bus
 | `LEGACY_PAYOUT_IMPORT_REQUIRED` | Whether the server refuses to start until the legacy payout import has run. Unset: production only. |
 | `GOOGLE_GEOCODING_API_KEY` | Locates vendors at city level (Geocoding API and Places API (New)). Unset, vendors stay `geocodeStatus: 'pending'`. |
 | `IMAGE_MODERATION` | `rekognition` checks profile images; `disabled` (local) sends every image to a person. |
-| `PUBLIC_ASSET_BASE_URL` | The public host for approved images under `${S3_FILE_STORAGE_KEY}/public/`. Unset, image URLs are short-lived presigned links. |
+| `PUBLIC_ASSET_BASE_URL` | The public host for approved images under the bucket's `public/` prefix. Unset, image URLs are short-lived presigned links. |
 
 ## Client IP for the agreement
 

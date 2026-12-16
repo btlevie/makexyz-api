@@ -14,6 +14,7 @@
 /// <reference path="../../config/payouts.ts" />
 /// <reference path="../../config/queue.ts" />
 /// <reference path="../../config/shipping.ts" />
+/// <reference path="../../config/storage.ts" />
 /// <reference path="../../config/transmit.ts" />
 /// <reference path="../../config/vendor_agreement.ts" />
 /// <reference path="../../config/vendor_search.ts" />

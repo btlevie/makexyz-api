@@ -389,7 +389,7 @@ test.group('Vendor directory | images', (group) => {
     const image = await uploadImage(client, session, 'portfolio', await png())
 
     assert.equal(image.status, 'approved')
-    assert.match(image.storageKey!, /\/public\/vendors\/.+\.webp$/)
+    assert.match(image.storageKey!, /^public\/vendors\/.+\.webp$/)
     assert.isTrue(await drive.use('s3').exists(image.storageKey!))
     assert.isTrue(await drive.use('s3').exists(image.thumbnailKey!))
     assert.isFalse(await drive.use('s3').exists(image.quarantineKey))

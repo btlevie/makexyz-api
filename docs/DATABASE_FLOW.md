@@ -546,7 +546,7 @@ The breakdown records each line's `lineKind` and the `commissionRate`, and is cr
 
 **Rails.** Vendors choose how they're paid, and must have a ready payout method before they can accept orders:
 
-* **Stripe Connect (Express)** — the server creates the connected account and stores its id in `vendors.stripe_account_id`; readiness is Stripe's `payouts_enabled`. Paid by transfer (in USD) from the platform balance. The account is created in the country of the vendor's default business address (`vendors.stripe_account_country`): non-US vendors get a cross-border payouts account where Stripe supports their country (`config/payouts.ts`), PayPal otherwise. A vendor whose business moves country is flagged (`payout_method_error`) until they reconnect, which creates a new account.
+* **Stripe Connect (Express)** — the server creates the connected account and stores its id in `vendors.stripe_account_id`; readiness is Stripe's `payouts_enabled`. Paid by transfer (in USD) from the platform balance. Stripe is for vendors whose default business address is in the US (`config/payouts.ts`); everyone else uses PayPal. The account's country is stored in `vendors.stripe_account_country`, and a vendor whose business moves abroad is flagged (`payout_method_error`) until they connect PayPal.
 * **Legacy accounts** — existing vendors' Stripe accounts from the legacy app (same Stripe platform) are imported once into `legacy_payout_accounts`, keyed by email and confirmed with Stripe, and copied onto the vendor when that email accepts its vendor invitation. A legacy PayPal email is only a hint: the vendor still connects through Log in with PayPal. See `docs/VENDOR_ONBOARDING.md` › Legacy payout accounts.
 * **PayPal** — the vendor connects through Log in with PayPal, and the verified PayPal account id (`vendors.paypal_payer_id`) is stored. Payouts go to that id, never to a typed email, because PayPal cannot verify an email belongs to a live account.
 
@@ -782,14 +782,14 @@ Links are never handed out raw. Clients get a token per link, and the frontend i
 Every 6 hours, `RescanRecentUrls` re-checks links sent in the last 30 days whose verdict has expired. Any that turned malicious are removed from every message containing them, and each opens a `url_rescan` case.
 
 **Attachments** (`message_attachments`):
-1. The browser uploads straight to S3 with a presigned PUT into `${S3_FILE_STORAGE_KEY}/quarantine/conversations/<conversation>/`. The size is signed into the URL.
+1. The browser uploads straight to S3 with a presigned PUT into `quarantine/conversations/<conversation>/` (top-level prefixes, see `config/storage.ts`). The size is signed into the URL.
 2. The upload is confirmed (`POST .../attachments/:uuid/complete`).
 3. `ScanAttachment` checks the file:
    * it waits for GuardDuty Malware Protection's result tag;
    * the bytes must match the extension, and executables and archives are rejected;
    * images are re-encoded, which strips metadata, and their QR codes are decoded;
    * PDFs with JavaScript, launch actions or embedded files are rejected, and their link targets are extracted.
-4. A clean file is promoted to `${S3_FILE_STORAGE_KEY}/conversations/...`. Downloads are short-lived signed URLs, only for clean files in delivered messages.
+4. A clean file is promoted to `conversations/...`. Downloads are short-lived signed URLs, only for clean files in delivered messages.
 
 Allowed types are images (png/jpg/webp), PDF and the 3D/CAD formats. Archives are not allowed.
 

@@ -7,14 +7,14 @@
  * served location. A message with attachments still being checked is held
  * and judged again when the checks finish.
  *
- * Storage keys follow the project-file convention under a conversation
- * folder: `${S3_FILE_STORAGE_KEY}/conversations/<conversation>/<attachment>.<ext>`,
- * and the same under `${S3_FILE_STORAGE_KEY}/quarantine/` before promotion.
+ * Storage keys (config/storage.ts): `conversations/<conversation>/<attachment>.<ext>`,
+ * and the same under `quarantine/` before promotion - top-level prefixes of
+ * their own, not under the project files' S3_FILE_STORAGE_KEY.
  */
 import string from '@adonisjs/core/helpers/string'
 import drive from '@adonisjs/drive/services/main'
 import { DateTime } from 'luxon'
-import env from '#start/env'
+import storageConfig from '#config/storage'
 import AnalyzeMessage from '#jobs/analyze_message'
 import ScanAttachment from '#jobs/scan_attachment'
 import Conversation from '#models/conversation'
@@ -67,8 +67,8 @@ function cleanFileName(fileName: string): string {
 }
 
 function keyFor(conversation: Conversation, uuid: string, extname: string, quarantine: boolean) {
-  const root = env.get('S3_FILE_STORAGE_KEY')
-  return `${root}/${quarantine ? 'quarantine/' : ''}conversations/${conversation.uuid}/${uuid}.${extname}`
+  const key = `${storageConfig.conversationsPrefix}/${conversation.uuid}/${uuid}.${extname}`
+  return quarantine ? `${storageConfig.quarantinePrefix}/${key}` : key
 }
 
 /** Creates the attachment record and a presigned PUT for the browser to upload to. */

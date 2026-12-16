@@ -110,7 +110,7 @@ test.group('Messaging: attachments', (group) => {
     await scanAttachment(attachment.id)
     await attachment.refresh()
     assert.equal(attachment.status, 'clean')
-    assert.match(attachment.storageKey!, /^projects\/conversations\/.+\.step$/)
+    assert.match(attachment.storageKey!, /^conversations\/.+\.step$/)
     assert.isTrue(await drive.use('s3').exists(attachment.storageKey!))
     assert.isFalse(await drive.use('s3').exists(attachment.quarantineKey))
 
