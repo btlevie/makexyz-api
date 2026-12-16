@@ -83,6 +83,10 @@ export default defineConfig({
       file: () => import('#start/material_defaults'),
       environment: ['web'],
     },
+    {
+      file: () => import('#start/legacy_import_check'),
+      environment: ['web'],
+    },
   ],
 
   /*

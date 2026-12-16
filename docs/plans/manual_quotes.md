@@ -217,6 +217,7 @@ The legacy app records every search so that places with real demand can be promo
   - The search filter is `service = printing | design | scanning | cnc`.
   - These services are quoted through manual quotes as `service` lines. There's no instant quote for them.
   - Admins can deactivate a service.
+  - Each service is reviewed like a technology: listed as `requested`, and only shown or counted once an admin approves it (`PATCH /v1/admin/vendors/:uuid/services/:service/review`). A vendor offering only services needs no technology to onboard, but doesn't reach instant-quote projects. See docs/VENDOR_ONBOARDING.md.
 - **Price indicator:** a `vendor_indicative_prices` table (`vendor_id`, `material_id`, `price_per_cubic_cm`) holds what the vendor publishes. It's not binding, and manual quotes stay freeform.
   - The profile and search results show `priceTier` 1–4 (the "$ to $$$$"), derived from the vendor's cheapest price with the legacy thresholds: under 0.49 → 1, under 1.49 → 2, under 3.24 → 3, otherwise 4. The thresholds are config values.
   - Designers show their hourly rate.

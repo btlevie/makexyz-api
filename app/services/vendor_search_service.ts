@@ -33,6 +33,7 @@ import {
 import {
   loadDirectoryData,
   whereListed,
+  whereServiceListed,
   type DirectoryData,
 } from '#services/vendor_profile_service'
 import {
@@ -131,6 +132,8 @@ async function candidates(input: SearchInput): Promise<Vendor[]> {
         .from('vendor_services')
         .whereRaw('vendor_services.vendor_id = vendors.id')
         .where('vendor_services.service', input.service)
+        // Same rule as whereServiceListed (vendor_profile_service.ts).
+        .where('vendor_services.status', 'approved')
         .where('vendor_services.active', true)
         .whereNull('vendor_services.admin_disabled_at')
     )
@@ -265,10 +268,7 @@ export async function similarVendors(
     .first()
   const listedService = capability
     ? null
-    : await VendorService.query()
-        .where('vendorId', vendor.id)
-        .where('active', true)
-        .whereNull('adminDisabledAt')
+    : await whereServiceListed(VendorService.query().where('vendorId', vendor.id))
         .orderBy('service', 'asc')
         .first()
   const service: SearchService | null = capability ? 'printing' : (listedService?.service ?? null)

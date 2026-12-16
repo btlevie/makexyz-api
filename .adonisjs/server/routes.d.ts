@@ -153,12 +153,14 @@ export type ScannedRoutes = {
     'admin.admin_vendors.index': { paramsTuple?: []; params?: {} }
     'admin.admin_vendors.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.review_capability': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'technology': ParamValue} }
+    'admin.admin_vendors.review_service': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'service': ParamValue} }
     'admin.admin_vendors.tax_document': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.verify_tax': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.reject_tax': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.activate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.suspend': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.reinstate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_vendors.link_legacy_payout': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_users.index': { paramsTuple?: []; params?: {} }
     'admin.admin_users.show': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_users.suspend': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -450,6 +452,7 @@ export type ScannedRoutes = {
     'admin.admin_vendors.activate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.suspend': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.reinstate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
+    'admin.admin_vendors.link_legacy_payout': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_users.suspend': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_users.reinstate': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendor_profiles.unpublish': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
@@ -502,6 +505,7 @@ export type ScannedRoutes = {
     'vendor.vendor_manual_quotes.update': { paramsTuple: [ParamValue,ParamValue]; params: {'projectUuid': ParamValue,'uuid': ParamValue} }
     'admin.admin_vendor_payouts.update_vendor': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_vendors.review_capability': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'technology': ParamValue} }
+    'admin.admin_vendors.review_service': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'service': ParamValue} }
     'admin.admin_vendor_profiles.set_service': { paramsTuple: [ParamValue,ParamValue]; params: {'uuid': ParamValue,'service': ParamValue} }
     'admin.admin_moderation_cases.label': { paramsTuple: [ParamValue]; params: {'uuid': ParamValue} }
     'admin.admin_moderation_rules.update': { paramsTuple: [ParamValue]; params: {'ruleId': ParamValue} }

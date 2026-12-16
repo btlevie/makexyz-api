@@ -124,6 +124,16 @@ export default {
         },
       },
     },
+    ['legacy_payout_accounts']: {
+      columns: {
+        ['stripe_account_type']: {
+          tsType: "'custom' | 'express' | 'standard'",
+        },
+        ['primary_method']: {
+          tsType: "'stripe' | 'paypal'",
+        },
+      },
+    },
     ['vendors']: {
       columns: {
         ['payout_provider']: {
@@ -346,6 +356,9 @@ export default {
       columns: {
         ['service']: {
           tsType: "'design' | 'scanning' | 'cnc'",
+        },
+        ['status']: {
+          tsType: "'requested' | 'approved' | 'rejected'",
         },
         ['rate_unit']: {
           tsType: "'hour' | 'project'",

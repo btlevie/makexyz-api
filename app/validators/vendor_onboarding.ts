@@ -21,9 +21,13 @@ export const updateVendorProfileValidator = vine.create({
   phone: vine.string().trim().maxLength(50).nullable().optional(),
 })
 
-/** The full set of technologies the vendor offers - see setCapabilities. */
+/**
+ * The full set of technologies the vendor offers - see setCapabilities. May
+ * be empty: a vendor that doesn't print offers services instead (the
+ * onboarding checklist needs one or the other).
+ */
 export const setVendorCapabilitiesValidator = vine.create({
-  technologies: vine.array(vine.enum(TECHNOLOGIES)).minLength(1).distinct(),
+  technologies: vine.array(vine.enum(TECHNOLOGIES)).distinct(),
 })
 
 export const acceptVendorAgreementValidator = vine.create({

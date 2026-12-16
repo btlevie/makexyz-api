@@ -15,7 +15,7 @@ import ProjectFile from '#models/project_file'
 import Quote from '#models/quote'
 import User from '#models/user'
 import Vendor from '#models/vendor'
-import { activeVendorAttributes, withRole } from '#tests/helpers/vendors'
+import { activeVendorAttributes, approvePrinting, withRole } from '#tests/helpers/vendors'
 import { fakePaymentGateway } from '#services/payment_gateway_service'
 import { fakeTaxCalculator } from '#services/tax_calculator_service'
 import { routeNewOrder, escalateExpiredPreferredOrders } from '#services/order_routing_service'
@@ -692,6 +692,13 @@ test.group('Vendor gating by onboarding status', (group) => {
       const response = await client.get(`/v1/projects/${project.uuid}/order`).withSession(session)
       return response.status()
     }
+
+    // Instant-quote projects are printing work: an active vendor with no
+    // approved technology (one offering only services) doesn't reach them.
+    vendor.status = 'active'
+    await vendor.save()
+    assert.equal(await orderStatus(), 404, 'active, no approved technology')
+    await approvePrinting(vendor)
 
     for (const [status, expected] of [
       ['onboarding', 404],

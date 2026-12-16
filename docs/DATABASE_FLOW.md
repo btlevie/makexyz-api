@@ -341,7 +341,7 @@ Statuses:
 A manufacturer's custom quote (`quotes.vendor_id` set) is paid while it's `sent`: **paying is the acceptance**. Before any card is touched, checkout requires that:
 * the payer is the project's own customer;
 * the quote is unexpired and configured (address and tax);
-* the vendor can still take orders (active, on the current agreement, with a ready payout method).
+* the vendor can still take orders (active, on the current agreement - or an earlier one before the current version's effective date - with a ready payout method).
 
 When the hold is authorized, one transaction:
 * marks the quote `accepted`;
@@ -546,7 +546,8 @@ The breakdown records each line's `lineKind` and the `commissionRate`, and is cr
 
 **Rails.** Vendors choose how they're paid, and must have a ready payout method before they can accept orders:
 
-* **Stripe Connect (Express)** — the server creates the connected account and stores its id in `vendors.stripe_account_id`; readiness is Stripe's `payouts_enabled`. Paid by transfer from the platform balance.
+* **Stripe Connect (Express)** — the server creates the connected account and stores its id in `vendors.stripe_account_id`; readiness is Stripe's `payouts_enabled`. Paid by transfer (in USD) from the platform balance. The account is created in the country of the vendor's default business address (`vendors.stripe_account_country`): non-US vendors get a cross-border payouts account where Stripe supports their country (`config/payouts.ts`), PayPal otherwise. A vendor whose business moves country is flagged (`payout_method_error`) until they reconnect, which creates a new account.
+* **Legacy accounts** — existing vendors' Stripe accounts from the legacy app (same Stripe platform) are imported once into `legacy_payout_accounts`, keyed by email and confirmed with Stripe, and copied onto the vendor when that email accepts its vendor invitation. A legacy PayPal email is only a hint: the vendor still connects through Log in with PayPal. See `docs/VENDOR_ONBOARDING.md` › Legacy payout accounts.
 * **PayPal** — the vendor connects through Log in with PayPal, and the verified PayPal account id (`vendors.paypal_payer_id`) is stored. Payouts go to that id, never to a typed email, because PayPal cannot verify an email belongs to a live account.
 
 Account ids are only ever obtained from the provider, never entered by the vendor.

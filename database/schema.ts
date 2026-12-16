@@ -387,6 +387,41 @@ export class LandingPageVisitSchema extends BaseModel {
   declare sessionKey: string | null
 }
 
+export class LegacyPayoutAccountSchema extends BaseModel {
+  static $columns = ['claimedAt', 'createdAt', 'email', 'id', 'paypalConfirmedAt', 'paypalEmail', 'primaryMethod', 'stripeAccountId', 'stripeAccountType', 'stripeCountry', 'stripePayoutsEnabled', 'stripeVerifiedAt', 'updatedAt', 'uuid', 'vendorId'] as const
+  $columns = LegacyPayoutAccountSchema.$columns
+  @column.dateTime()
+  declare claimedAt: DateTime | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare email: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column.dateTime()
+  declare paypalConfirmedAt: DateTime | null
+  @column()
+  declare paypalEmail: string | null
+  @column()
+  declare primaryMethod: 'stripe' | 'paypal' | null
+  @column()
+  declare stripeAccountId: string | null
+  @column()
+  declare stripeAccountType: 'custom' | 'express' | 'standard' | null
+  @column()
+  declare stripeCountry: string | null
+  @column()
+  declare stripePayoutsEnabled: boolean
+  @column.dateTime()
+  declare stripeVerifiedAt: DateTime | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare uuid: string
+  @column()
+  declare vendorId: number | null
+}
+
 export class LocationCandidateSchema extends BaseModel {
   static $columns = ['actionedLocationId', 'canonicalLocationId', 'city', 'country', 'createdAt', 'firstDetectedAt', 'id', 'lastSeenAt', 'localityPlaceId', 'notifiedAt', 'placeKey', 'postalCodes', 'sampleQueries', 'searchCount', 'sessionCount', 'state', 'status', 'updatedAt', 'uuid'] as const
   $columns = LocationCandidateSchema.$columns
@@ -1980,7 +2015,7 @@ export class VendorRatingSchema extends BaseModel {
 }
 
 export class VendorServiceSchema extends BaseModel {
-  static $columns = ['active', 'adminDisabledAt', 'createdAt', 'description', 'id', 'rate', 'rateUnit', 'service', 'updatedAt', 'vendorId'] as const
+  static $columns = ['active', 'adminDisabledAt', 'createdAt', 'description', 'id', 'rate', 'rateUnit', 'reviewedAt', 'reviewedById', 'service', 'status', 'updatedAt', 'vendorId'] as const
   $columns = VendorServiceSchema.$columns
   @column()
   declare active: boolean
@@ -1996,8 +2031,14 @@ export class VendorServiceSchema extends BaseModel {
   declare rate: string | null
   @column()
   declare rateUnit: 'hour' | 'project' | null
+  @column.dateTime()
+  declare reviewedAt: DateTime | null
+  @column()
+  declare reviewedById: number | null
   @column()
   declare service: 'design' | 'scanning' | 'cnc'
+  @column()
+  declare status: 'requested' | 'approved' | 'rejected'
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
   @column()
@@ -2057,7 +2098,7 @@ export class VendorTechnologyCapabilitySchema extends BaseModel {
 }
 
 export class VendorSchema extends BaseModel {
-  static $columns = ['acceptingInquiries', 'activatedAt', 'activatedById', 'agreementAcceptedAt', 'agreementAcceptedIp', 'agreementVersion', 'bio', 'createdAt', 'displayName', 'geocodeStatus', 'id', 'legalName', 'locationCity', 'locationCountry', 'locationPostalCode', 'locationState', 'payoutHoldDays', 'payoutMethodError', 'payoutMethodErrorAt', 'payoutProvider', 'paypalEmail', 'paypalPayerId', 'phone', 'placeId', 'placeIdRefreshedAt', 'placeType', 'profileModerationStatus', 'profilePublishedAt', 'profileSlug', 'quickbooksVendorId', 'ratingAverage', 'ratingCount', 'responseRate', 'responseStatsAt', 'responseTimeHours', 'status', 'stripeAccountId', 'stripePayoutsEnabled', 'submittedAt', 'suspendedAt', 'suspensionReason', 'taxClassification', 'updatedAt', 'userId', 'uuid'] as const
+  static $columns = ['acceptingInquiries', 'activatedAt', 'activatedById', 'agreementAcceptedAt', 'agreementAcceptedIp', 'agreementNotifiedEffectiveAt', 'agreementNotifiedVersion', 'agreementRemindedVersion', 'agreementVersion', 'bio', 'createdAt', 'displayName', 'geocodeStatus', 'id', 'legalName', 'locationCity', 'locationCountry', 'locationPostalCode', 'locationState', 'payoutHoldDays', 'payoutMethodError', 'payoutMethodErrorAt', 'payoutProvider', 'paypalEmail', 'paypalPayerId', 'phone', 'placeId', 'placeIdRefreshedAt', 'placeType', 'profileModerationStatus', 'profilePublishedAt', 'profileSlug', 'quickbooksVendorId', 'ratingAverage', 'ratingCount', 'responseRate', 'responseStatsAt', 'responseTimeHours', 'status', 'stripeAccountCountry', 'stripeAccountId', 'stripePayoutsEnabled', 'submittedAt', 'suspendedAt', 'suspensionReason', 'taxClassification', 'updatedAt', 'userId', 'uuid'] as const
   $columns = VendorSchema.$columns
   @column()
   declare acceptingInquiries: boolean
@@ -2069,6 +2110,12 @@ export class VendorSchema extends BaseModel {
   declare agreementAcceptedAt: DateTime | null
   @column()
   declare agreementAcceptedIp: string | null
+  @column.dateTime()
+  declare agreementNotifiedEffectiveAt: DateTime | null
+  @column()
+  declare agreementNotifiedVersion: string | null
+  @column()
+  declare agreementRemindedVersion: string | null
   @column()
   declare agreementVersion: string | null
   @column()
@@ -2131,6 +2178,8 @@ export class VendorSchema extends BaseModel {
   declare responseTimeHours: number | null
   @column()
   declare status: 'onboarding' | 'pending_review' | 'active' | 'suspended'
+  @column()
+  declare stripeAccountCountry: string | null
   @column()
   declare stripeAccountId: string | null
   @column()

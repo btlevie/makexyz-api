@@ -3,10 +3,13 @@ import drive from '@adonisjs/drive/services/main'
 import Vendor from '#models/vendor'
 import AdminVendorTransformer from '#transformers/admin_vendor_transformer'
 import { TECHNOLOGIES } from '#validators/vendor_onboarding'
+import { VENDOR_SERVICE_VALUES } from '#validators/vendor_directory'
 import {
   rejectTaxDocumentValidator,
   reviewCapabilityValidator,
+  reviewServiceValidator,
   suspendVendorValidator,
+  linkLegacyPayoutValidator,
   VENDOR_STATUSES,
 } from '#validators/admin_vendor'
 import { isAdmin } from '#services/project_grant_service'
@@ -18,12 +21,18 @@ import {
   reinstateVendor,
   rejectTaxDocument,
   reviewCapability,
+  reviewService,
+  ServiceNotRequestedError,
   suspendVendor,
   TaxDocumentAlreadyReviewedError,
   TaxDocumentNotFoundError,
   VendorStatusError,
   verifyTaxDocument,
 } from '#services/vendor_onboarding_service'
+import {
+  linkLegacyPayoutByAdmin,
+  LegacyPayoutLinkError,
+} from '#services/legacy_payout_account_service'
 import User from '#models/user'
 import {
   AccountSuspensionError,
@@ -35,7 +44,7 @@ import {
 const TAX_DOCUMENT_URL_TTL_SECONDS = 5 * 60
 
 /**
- * Admin review of vendors: capability approval, tax verification, activation
+ * Admin review of vendors: capability and service approval, tax verification, activation
  * and suspension - see vendor_onboarding_service.ts and
  * docs/VENDOR_ONBOARDING.md. Payout rates and the hold-period override stay on
  * AdminVendorPayoutsController. Same manual isAdmin() check as the other admin
@@ -94,6 +103,31 @@ export default class AdminVendorsController {
 
     try {
       await reviewCapability(vendor, params.technology, decision, auth.getUserOrFail().id)
+    } catch (error) {
+      return this.handleError(error, response)
+    }
+    return await serialize(AdminVendorTransformer.transform(vendor))
+  }
+
+  /** Approves or rejects a service (design, scanning, CNC) the vendor listed. */
+  async reviewService(ctx: HttpContext) {
+    const { params, request, response, serialize, auth } = ctx
+    if (!isAdmin(ctx)) {
+      return response.forbidden({ error: 'Admin access required' })
+    }
+    const vendor = await Vendor.findBy('uuid', params.uuid)
+    if (!vendor) {
+      return response.notFound({ error: 'Vendor not found' })
+    }
+    if (!(VENDOR_SERVICE_VALUES as readonly string[]).includes(params.service)) {
+      return response.unprocessableEntity({
+        error: `service must be one of ${VENDOR_SERVICE_VALUES.join(', ')}`,
+      })
+    }
+    const decision = await request.validateUsing(reviewServiceValidator)
+
+    try {
+      await reviewService(vendor, params.service, decision, auth.getUserOrFail().id)
     } catch (error) {
       return this.handleError(error, response)
     }
@@ -243,6 +277,37 @@ export default class AdminVendorsController {
     return await serialize(AdminVendorTransformer.transform(vendor))
   }
 
+  /**
+   * Links the legacy payout details registered to `email` to this vendor -
+   * for a vendor who accepted their invitation with a different email than
+   * the legacy app had. Refuses a row already linked, or a vendor that
+   * already has a payout account.
+   */
+  async linkLegacyPayout(ctx: HttpContext) {
+    const { params, request, response, serialize, auth } = ctx
+    if (!isAdmin(ctx)) {
+      return response.forbidden({ error: 'Admin access required' })
+    }
+    const vendor = await Vendor.findBy('uuid', params.uuid)
+    if (!vendor) {
+      return response.notFound({ error: 'Vendor not found' })
+    }
+    const { email } = await request.validateUsing(linkLegacyPayoutValidator)
+
+    try {
+      await linkLegacyPayoutByAdmin(vendor, email, auth.getUserOrFail().id)
+    } catch (error) {
+      if (error instanceof LegacyPayoutLinkError) {
+        return error.status === 404
+          ? response.notFound({ error: error.message })
+          : response.conflict({ error: error.message })
+      }
+      throw error
+    }
+    await vendor.refresh()
+    return await serialize(AdminVendorTransformer.transform(vendor))
+  }
+
   private handleError(error: unknown, response: HttpContext['response']) {
     if (
       error instanceof VendorStatusError ||
@@ -251,7 +316,11 @@ export default class AdminVendorsController {
     ) {
       return response.conflict({ error: error.message })
     }
-    if (error instanceof CapabilityNotRequestedError || error instanceof TaxDocumentNotFoundError) {
+    if (
+      error instanceof CapabilityNotRequestedError ||
+      error instanceof ServiceNotRequestedError ||
+      error instanceof TaxDocumentNotFoundError
+    ) {
       return response.notFound({ error: error.message })
     }
     if (error instanceof ChecklistIncompleteError) {

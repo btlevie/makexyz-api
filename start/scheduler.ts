@@ -41,6 +41,7 @@ import FlagUnconfirmedDeliveries from '#jobs/flag_unconfirmed_deliveries'
 import ScoreCityPages from '#jobs/score_city_pages'
 import LocationCandidatesDigest from '#jobs/location_candidates_digest'
 import SendRatingRequests from '#jobs/send_rating_requests'
+import NotifyAgreementUpdate from '#jobs/notify_agreement_update'
 
 /**
  * Abandoned instant-quote cleanup, in two stages so it stays reversible for a
@@ -175,3 +176,12 @@ LocationCandidatesDigest.schedule({}).id('location-candidates-digest').cron('0 9
  * send bumps the order's request count, so overlap can't double-send.
  */
 SendRatingRequests.schedule({}).id('send-rating-requests').cron('0 15 * * *').run()
+
+/**
+ * Hourly: vendor agreement re-acceptance emails - the notice for a new
+ * version, an earlier-date notice, and the reminder a few days before it takes
+ * effect (agreement_notice_service.ts). Hourly so the reminder lands close to
+ * its day. Each email is recorded on the vendor after it's sent, so a rerun
+ * doesn't repeat it.
+ */
+NotifyAgreementUpdate.schedule({}).id('notify-agreement-update').cron('10 * * * *').run()

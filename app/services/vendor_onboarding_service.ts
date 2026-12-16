@@ -24,13 +24,20 @@ import AuditEvent from '#models/audit_event'
 import Material from '#models/material'
 import type Vendor from '#models/vendor'
 import VendorPayoutRate from '#models/vendor_payout_rate'
+import VendorService from '#models/vendor_service'
 import VendorTaxDocument from '#models/vendor_tax_document'
 import VendorTechnologyCapability from '#models/vendor_technology_capability'
-import { isPayoutMethodReady } from '#services/vendor_payout_method_service'
+import type LegacyPayoutAccount from '#models/legacy_payout_account'
+import { claimedLegacyPayout, maskEmail } from '#services/legacy_payout_account_service'
+import {
+  availablePayoutProviders,
+  isPayoutMethodReady,
+} from '#services/vendor_payout_method_service'
 import { moderateDisplayName } from '#services/vendor_profile_service'
 import { actingVendor } from '#services/identity_service'
 
 type Technology = VendorTechnologyCapability['technology']
+type ServiceName = VendorService['service']
 type TaxClassification = NonNullable<Vendor['taxClassification']>
 type TaxFormType = VendorTaxDocument['formType']
 
@@ -62,11 +69,34 @@ export class AgreementVersionError extends Error {
   }
 }
 
+/** An admin tried to review a service the vendor never listed. */
+export class ServiceNotRequestedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ServiceNotRequestedError'
+  }
+}
+
 /** An admin tried to review a capability the vendor never requested. */
 export class CapabilityNotRequestedError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'CapabilityNotRequestedError'
+  }
+}
+
+/**
+ * The tax form can't be accepted for this vendor: no business address yet
+ * (`address_required`), or the form/classification doesn't fit the address's
+ * country (`tax_form_mismatch`). The message says what to do.
+ */
+export class TaxFormNotAllowedError extends Error {
+  constructor(
+    message: string,
+    readonly code: 'address_required' | 'tax_form_mismatch'
+  ) {
+    super(message)
+    this.name = 'TaxFormNotAllowedError'
   }
 }
 
@@ -95,7 +125,13 @@ export type ChecklistItem = {
 
 export type OnboardingSnapshot = {
   capabilities: VendorTechnologyCapability[]
+  /** Every service row, including ones the vendor switched off. */
+  services: VendorService[]
   taxDocument: VendorTaxDocument | null
+  /** The default business address's country - decides the tax form and payout providers. */
+  businessCountry: string | null
+  /** Payout details linked from the legacy app (legacy_payout_account_service.ts). */
+  legacyPayout: LegacyPayoutAccount | null
   checklist: ChecklistItem[]
   onboardingComplete: boolean
   /**
@@ -120,24 +156,50 @@ export async function resolveVendor(ctx: HttpContext): Promise<Vendor | null> {
 }
 
 /**
- * The agreement version currently in force, or null if VENDOR_AGREEMENT_VERSION
- * isn't configured (non-production only - env.ts requires it in production).
- * Unconfigured means no vendor can complete the agreement step, rather than
- * every vendor silently passing it.
+ * The vendor agreement version currently published. VENDOR_AGREEMENT_VERSION
+ * is required in every environment (start/env.ts), so the app never runs
+ * without one. Its text lives in makexyz-app, keyed by this value.
  *
- * TODO(mail): there's no code path that runs when the version is bumped (it's
- * an env change) - once mail exists, add a one-off command/job that emails
- * every active vendor whose agreementVersion is stale, asking them to
- * re-accept before they can accept new orders.
+ * Re-acceptance emails for a new version are sent by the NotifyAgreementUpdate
+ * job (app/jobs/notify_agreement_update.ts) - no code runs at the moment the
+ * version is bumped, since that's an env change.
  */
-export function currentAgreementVersion(): string | null {
-  return env.get('VENDOR_AGREEMENT_VERSION') || null
+export function currentAgreementVersion(): string {
+  return env.get('VENDOR_AGREEMENT_VERSION')
 }
 
-/** Whether the vendor has accepted the agreement version currently in force. */
-export function hasCurrentAgreement(vendor: Vendor): boolean {
-  const current = currentAgreementVersion()
-  return current !== null && vendor.agreementVersion === current
+/**
+ * When the current version starts gating order acceptance and manual quotes
+ * (VENDOR_AGREEMENT_EFFECTIVE_AT, read as UTC), or null for "already in
+ * effect". start/env.ts rejects an invalid value at boot; this re-checks so a
+ * value set at runtime can't silently mean "now".
+ */
+export function currentAgreementEffectiveAt(): DateTime | null {
+  const value = env.get('VENDOR_AGREEMENT_EFFECTIVE_AT')
+  if (!value) return null
+  const effectiveAt = DateTime.fromISO(value, { zone: 'utc' })
+  if (!effectiveAt.isValid) {
+    throw new Error(`VENDOR_AGREEMENT_EFFECTIVE_AT is not a valid ISO date: "${value}"`)
+  }
+  return effectiveAt
+}
+
+/** Whether the current version's effective date has been reached (or there is none). */
+export function agreementInEffect(now: DateTime = DateTime.now()): boolean {
+  const effectiveAt = currentAgreementEffectiveAt()
+  return effectiveAt === null || now >= effectiveAt
+}
+
+/**
+ * Whether the vendor may accept orders and send manual quotes as far as the
+ * agreement goes. They must have accepted the current version - except
+ * before its effective date, when a vendor who accepted an earlier version
+ * keeps working on it (they can accept the new one early). A vendor who never
+ * accepted any version is never covered.
+ */
+export function hasCurrentAgreement(vendor: Vendor, now: DateTime = DateTime.now()): boolean {
+  if (vendor.agreementVersion === currentAgreementVersion()) return true
+  return vendor.agreementVersion !== null && !agreementInEffect(now)
 }
 
 export async function latestTaxDocument(
@@ -150,8 +212,119 @@ export async function latestTaxDocument(
     .first()
 }
 
+/** The vendor's default business address - where their business is, for tax and payouts. */
+export async function defaultBusinessAddress(
+  vendorId: number,
+  trx?: TransactionClientContract
+): Promise<Address | null> {
+  return Address.query(trx ? { client: trx } : {})
+    .where('vendorId', vendorId)
+    .where('ownerType', 'vendor')
+    .where('isDefault', true)
+    .first()
+}
+
+/** Classifications that go with a W-9 - everything except the two foreign ones. */
+const US_TAX_CLASSIFICATIONS: TaxClassification[] = [
+  'individual',
+  'sole_prop',
+  'c_corp',
+  's_corp',
+  'partnership',
+  'llc',
+]
+
+/**
+ * Whether a tax form fits a business in `country` (ISO 3166-1 alpha-2): a
+ * W-9 with a US classification for the US, otherwise a W-8BEN for a foreign
+ * individual or a W-8BEN-E for a foreign entity. Without a W-8, IRS
+ * presumption rules can treat a non-US payee as a US person (backup
+ * withholding) - see docs/plans/vendor_tax_and_agreement.md, section 1.
+ */
+export function taxFormFits(
+  country: string,
+  classification: TaxClassification,
+  formType: TaxFormType
+): boolean {
+  if (country.toUpperCase() === 'US') {
+    return formType === 'w9' && US_TAX_CLASSIFICATIONS.includes(classification)
+  }
+  return (
+    (formType === 'w8ben' && classification === 'foreign_individual') ||
+    (formType === 'w8bene' && classification === 'foreign_entity')
+  )
+}
+
+/** The form(s) a business in `country` uploads, as the checklist names them. */
+function taxFormNeeded(country: string): string {
+  return country.toUpperCase() === 'US' ? 'W-9' : 'W-8BEN or W-8BEN-E'
+}
+
+function taxChecklistItem(
+  vendor: Vendor,
+  taxDocument: VendorTaxDocument | null,
+  address: Address | null
+): ChecklistItem {
+  if (!address) {
+    return item('tax', false, 'Add your business address, then upload your tax form')
+  }
+  const needed = taxFormNeeded(address.country)
+  if (!vendor.taxClassification || !taxDocument) {
+    return item('tax', false, `Upload your ${needed} tax form`)
+  }
+  if (taxDocument.status === 'rejected') {
+    return item(
+      'tax',
+      false,
+      `Your tax form was rejected${taxDocument.rejectedReason ? `: ${taxDocument.rejectedReason}` : ''} - upload a new one`
+    )
+  }
+  // A form that no longer fits - the business address moved to another
+  // country since it was uploaded. Only the checklist reacts; an active
+  // vendor stays active.
+  if (!taxFormFits(address.country, vendor.taxClassification, taxDocument.formType)) {
+    return item(
+      'tax',
+      false,
+      `Your business address is in ${address.country.toUpperCase()} - upload a ${needed} instead`
+    )
+  }
+  return item('tax', true, '')
+}
+
 function item(key: string, complete: boolean, detail: string): ChecklistItem {
   return { key, complete, detail: complete ? null : detail }
+}
+
+/**
+ * A service the vendor currently offers, whatever its review status: switched
+ * on by the vendor and not turned off by an admin. One the vendor switched
+ * off doesn't count toward onboarding and doesn't wait on review.
+ */
+function isOffered(service: VendorService): boolean {
+  return service.active && service.adminDisabledAt === null
+}
+
+function payoutMethodDetail(
+  vendor: Vendor,
+  businessCountry: string | null,
+  legacy: LegacyPayoutAccount | null
+): string {
+  // Legacy details linked at acceptance: say what's left to do with them.
+  if (legacy) {
+    const stripeLinked =
+      !!legacy.stripeAccountId && vendor.stripeAccountId === legacy.stripeAccountId
+    if (stripeLinked && vendor.payoutProvider === 'stripe') {
+      return 'Your Stripe account from MakeXYZ is linked. Finish your details with Stripe'
+    }
+    if (legacy.paypalEmail && !vendor.paypalPayerId) {
+      return `You were paid through PayPal at ${maskEmail(legacy.paypalEmail)}. Sign in with PayPal to keep using it`
+    }
+  }
+  if (businessCountry && !availablePayoutProviders(businessCountry).includes('stripe')) {
+    return `Connect PayPal to get paid (Stripe payouts aren't available in ${businessCountry})`
+  }
+  return 'Connect a payout account (Stripe or PayPal)'
 }
 
 /**
@@ -159,17 +332,16 @@ function item(key: string, complete: boolean, detail: string): ChecklistItem {
  * all of these, and submitting for review requires it.
  */
 export async function getOnboardingSnapshot(vendor: Vendor): Promise<OnboardingSnapshot> {
-  const [capabilities, taxDocument, defaultAddress] = await Promise.all([
+  const [capabilities, services, taxDocument, defaultAddress, legacyPayout] = await Promise.all([
     VendorTechnologyCapability.query().where('vendorId', vendor.id).orderBy('technology', 'asc'),
+    VendorService.query().where('vendorId', vendor.id).orderBy('service', 'asc'),
     latestTaxDocument(vendor.id),
-    Address.query()
-      .where('vendorId', vendor.id)
-      .where('ownerType', 'vendor')
-      .where('isDefault', true)
-      .first(),
+    defaultBusinessAddress(vendor.id),
+    claimedLegacyPayout(vendor.id),
   ])
 
   const agreementVersion = currentAgreementVersion()
+  const businessCountry = defaultAddress?.country.toUpperCase() ?? null
   const checklist: ChecklistItem[] = [
     item(
       'profile',
@@ -177,33 +349,32 @@ export async function getOnboardingSnapshot(vendor: Vendor): Promise<OnboardingS
       'Add your display name and legal business name'
     ),
     item('address', !!defaultAddress, 'Add a default business address'),
+    // What the vendor offers: a printing technology, a service (design,
+    // scanning, CNC), or both - a vendor that doesn't print needs no
+    // technology. Each still needs an admin's approval (admin checklist).
     item(
       'capabilities',
-      capabilities.some((capability) => capability.status !== 'rejected'),
-      'Choose at least one manufacturing technology'
+      capabilities.some((capability) => capability.status !== 'rejected') ||
+        services.some((service) => isOffered(service) && service.status !== 'rejected'),
+      'Choose a printing technology or a service (design, scanning or CNC)'
     ),
+    // Always the current version, even before its effective date: new
+    // vendors sign the new terms straight away, and an existing vendor sees
+    // the update due (hasCurrentAgreement decides what it gates, and when).
     item(
       'agreement',
-      hasCurrentAgreement(vendor),
-      agreementVersion
-        ? vendor.agreementVersion
-          ? `Accept the updated vendor agreement (version ${agreementVersion})`
-          : `Accept the vendor agreement (version ${agreementVersion})`
-        : 'The vendor agreement is not configured yet - contact MakeXYZ'
+      vendor.agreementVersion === agreementVersion,
+      vendor.agreementVersion
+        ? `Accept the updated vendor agreement (version ${agreementVersion})`
+        : `Accept the vendor agreement (version ${agreementVersion})`
     ),
-    item(
-      'tax',
-      !!vendor.taxClassification && !!taxDocument && taxDocument.status !== 'rejected',
-      taxDocument?.status === 'rejected'
-        ? `Your tax form was rejected${taxDocument.rejectedReason ? `: ${taxDocument.rejectedReason}` : ''} - upload a new one`
-        : 'Upload your W-9 or W-8 tax form'
-    ),
+    taxChecklistItem(vendor, taxDocument, defaultAddress),
     item(
       'payout_method',
       isPayoutMethodReady(vendor),
       vendor.payoutMethodError
         ? `Reconnect your payout account: ${vendor.payoutMethodError}`
-        : 'Connect a payout account (Stripe or PayPal)'
+        : payoutMethodDetail(vendor, businessCountry, legacyPayout)
     ),
   ]
 
@@ -222,7 +393,10 @@ export async function getOnboardingSnapshot(vendor: Vendor): Promise<OnboardingS
 
   return {
     capabilities,
+    services,
     taxDocument,
+    businessCountry,
+    legacyPayout,
     checklist,
     onboardingComplete: checklist.every((entry) => entry.complete),
     optionalChecklist,
@@ -235,16 +409,27 @@ export async function getOnboardingSnapshot(vendor: Vendor): Promise<OnboardingS
  */
 export async function getAdminChecklist(
   vendor: Vendor,
-  snapshot: Pick<OnboardingSnapshot, 'capabilities' | 'taxDocument'>
+  snapshot: Pick<OnboardingSnapshot, 'capabilities' | 'services' | 'taxDocument'>
 ): Promise<ChecklistItem[]> {
   const approved = snapshot.capabilities
     .filter((capability) => capability.status === 'approved')
     .map((capability) => capability.technology)
-  const pending = snapshot.capabilities.filter((capability) => capability.status === 'requested')
+  const offered = snapshot.services.filter(isOffered)
+  const approvedServices = offered.filter((service) => service.status === 'approved')
+  const pending = [
+    ...snapshot.capabilities
+      .filter((capability) => capability.status === 'requested')
+      .map((capability) => capability.technology),
+    ...offered
+      .filter((service) => service.status === 'requested')
+      .map((service) => service.service),
+  ]
 
   // Same rule computePayoutBreakdown applies per order at acceptance, checked
   // up front so an active vendor never trips over a missing rate on their
-  // first order.
+  // first order. Only printing has rates: services are paid through manual
+  // quotes (line total less commission), so a vendor with no approved
+  // technology has none to set.
   let missingRates: string[] = []
   if (approved.length > 0) {
     const [materials, rates] = await Promise.all([
@@ -258,10 +443,10 @@ export async function getAdminChecklist(
   return [
     item(
       'capabilities_reviewed',
-      approved.length > 0 && pending.length === 0,
+      (approved.length > 0 || approvedServices.length > 0) && pending.length === 0,
       pending.length > 0
-        ? `Review requested capabilities: ${pending.map((c) => c.technology).join(', ')}`
-        : 'Approve at least one capability'
+        ? `Review requested technologies and services: ${pending.join(', ')}`
+        : 'Approve at least one technology or service'
     ),
     item(
       'tax_verified',
@@ -270,10 +455,8 @@ export async function getAdminChecklist(
     ),
     item(
       'payout_rates',
-      approved.length > 0 && missingRates.length === 0,
-      approved.length === 0
-        ? 'Approve a capability first'
-        : `Set payout rates for: ${missingRates.join(', ')}`
+      missingRates.length === 0,
+      `Set payout rates for: ${missingRates.join(', ')}`
     ),
   ]
 }
@@ -376,9 +559,6 @@ export async function acceptAgreement(
   ip: string
 ): Promise<Vendor> {
   const current = currentAgreementVersion()
-  if (!current) {
-    throw new AgreementVersionError('The vendor agreement is not configured yet')
-  }
   if (version !== current) {
     throw new AgreementVersionError(
       `Agreement version ${version} is not current - the current version is ${current}`
@@ -398,11 +578,31 @@ export async function acceptAgreement(
 /**
  * Stores a new W-9/W-8 as the vendor's current tax document. Every upload is
  * a new row - earlier ones stay as history, and the latest is the current one.
+ * The form must fit the country of the vendor's business address
+ * (taxFormFits), checked before anything is stored.
  */
 export async function uploadTaxDocument(
   vendor: Vendor,
   input: { taxClassification: TaxClassification; formType: TaxFormType; file: MultipartFile }
 ): Promise<VendorTaxDocument> {
+  const address = await defaultBusinessAddress(vendor.id)
+  if (!address) {
+    throw new TaxFormNotAllowedError(
+      'Add your business address first - the tax form depends on where your business is',
+      'address_required'
+    )
+  }
+  if (!taxFormFits(address.country, input.taxClassification, input.formType)) {
+    const needed =
+      address.country.toUpperCase() === 'US'
+        ? 'a W-9 with a US tax classification'
+        : 'a W-8BEN (foreign individual) or W-8BEN-E (foreign entity)'
+    throw new TaxFormNotAllowedError(
+      `Your business address is in ${address.country.toUpperCase()} - upload ${needed}`,
+      'tax_form_mismatch'
+    )
+  }
+
   const documentUuid = string.uuid()
   const storageKey = `${env.get('S3_FILE_STORAGE_KEY')}/vendors/${vendor.uuid}/tax/${documentUuid}.pdf`
   await input.file.moveToDisk(storageKey)
@@ -491,6 +691,37 @@ export async function reviewCapability(
   }
 
   return capability
+}
+
+/**
+ * Approves or rejects a service (design, scanning, CNC) the vendor listed -
+ * the service counterpart of reviewCapability. Only approved services are
+ * listed in the directory or count toward activation.
+ */
+export async function reviewService(
+  vendor: Vendor,
+  service: ServiceName,
+  decision: { status: 'approved' | 'rejected' },
+  adminUserId: number
+): Promise<VendorService> {
+  const row = await VendorService.query()
+    .where('vendorId', vendor.id)
+    .where('service', service)
+    .first()
+  if (!row) {
+    throw new ServiceNotRequestedError(`Vendor ${vendor.uuid} has not listed ${service}`)
+  }
+
+  row.merge({ status: decision.status, reviewedAt: DateTime.now(), reviewedById: adminUserId })
+  await row.save()
+  await audit(vendor, adminUserId, `service_${decision.status}`, { service })
+
+  if (decision.status === 'rejected') {
+    // TODO(mail): tell the vendor their <service> service was not approved,
+    // and that they can contact MakeXYZ or list it again.
+  }
+
+  return row
 }
 
 async function currentUnreviewedTaxDocument(vendor: Vendor): Promise<VendorTaxDocument> {

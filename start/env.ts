@@ -10,6 +10,7 @@
 */
 
 import { Env } from '@adonisjs/core/env'
+import { DateTime } from 'luxon'
 
 export default await Env.create(new URL('../', import.meta.url), {
   // Node
@@ -210,14 +211,33 @@ export default await Env.create(new URL('../', import.meta.url), {
   | Vendor onboarding (see docs/VENDOR_ONBOARDING.md)
   |----------------------------------------------------------
   | ACCOUNT_INVITE_URL is the frontend page that handles invitation links
-  | (admins get `${ACCOUNT_INVITE_URL}?link=<signed API path>`).
-  | VENDOR_AGREEMENT_VERSION is the vendor agreement currently in force -
-  | bumping it requires every vendor to re-accept before accepting orders.
+  | (vendor invitation emails link to `${ACCOUNT_INVITE_URL}?link=<signed API path>`).
+  | VENDOR_AGREEMENT_VERSION is the vendor agreement currently in force,
+  | required everywhere: the app doesn't start without it. Its text lives in
+  | makexyz-app (app/agreements/versions/<version>.md).
+  | VENDOR_AGREEMENT_EFFECTIVE_AT (ISO date or date-time, read as UTC) is when
+  | that version starts gating order acceptance and manual quotes; unset means
+  | at once. Vendors can accept it before then. Set and bump it together with
+  | the version - see docs/VENDOR_ONBOARDING.md › Agreement versions.
+  | VENDOR_AGREEMENT_URL is the frontend page where a vendor accepts it; the
+  | re-acceptance emails link there and aren't sent while it's unset.
+  | LEGACY_PAYOUT_IMPORT_REQUIRED: whether the server refuses to start until
+  | `node ace legacy:import-payout-accounts` has run. Unset means required in
+  | production only.
   */
   ACCOUNT_INVITE_URL: Env.schema.string.optionalWhen(() => process.env.NODE_ENV !== 'production'),
-  VENDOR_AGREEMENT_VERSION: Env.schema.string.optionalWhen(
-    () => process.env.NODE_ENV !== 'production'
-  ),
+  VENDOR_AGREEMENT_VERSION: Env.schema.string(),
+  VENDOR_AGREEMENT_EFFECTIVE_AT: (key: string, value?: string): string | undefined => {
+    if (!value) return undefined
+    if (!DateTime.fromISO(value, { zone: 'utc' }).isValid) {
+      throw new Error(
+        `"${key}" must be an ISO date or date-time, e.g. 2027-02-01 (current value: "${value}")`
+      )
+    }
+    return value
+  },
+  VENDOR_AGREEMENT_URL: Env.schema.string.optionalWhen(() => process.env.NODE_ENV !== 'production'),
+  LEGACY_PAYOUT_IMPORT_REQUIRED: Env.schema.boolean.optional(),
 
   /*
   |----------------------------------------------------------

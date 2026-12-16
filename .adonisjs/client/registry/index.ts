@@ -900,6 +900,12 @@ const routes = {
     tokens: [{"old":"/v1/admin/vendors/:uuid/capabilities/:technology","type":0,"val":"v1","end":""},{"old":"/v1/admin/vendors/:uuid/capabilities/:technology","type":0,"val":"admin","end":""},{"old":"/v1/admin/vendors/:uuid/capabilities/:technology","type":0,"val":"vendors","end":""},{"old":"/v1/admin/vendors/:uuid/capabilities/:technology","type":1,"val":"uuid","end":""},{"old":"/v1/admin/vendors/:uuid/capabilities/:technology","type":0,"val":"capabilities","end":""},{"old":"/v1/admin/vendors/:uuid/capabilities/:technology","type":1,"val":"technology","end":""}],
     types: placeholder as Registry['admin.admin_vendors.review_capability']['types'],
   },
+  'admin.admin_vendors.review_service': {
+    methods: ["PATCH"],
+    pattern: '/v1/admin/vendors/:uuid/services/:service/review',
+    tokens: [{"old":"/v1/admin/vendors/:uuid/services/:service/review","type":0,"val":"v1","end":""},{"old":"/v1/admin/vendors/:uuid/services/:service/review","type":0,"val":"admin","end":""},{"old":"/v1/admin/vendors/:uuid/services/:service/review","type":0,"val":"vendors","end":""},{"old":"/v1/admin/vendors/:uuid/services/:service/review","type":1,"val":"uuid","end":""},{"old":"/v1/admin/vendors/:uuid/services/:service/review","type":0,"val":"services","end":""},{"old":"/v1/admin/vendors/:uuid/services/:service/review","type":1,"val":"service","end":""},{"old":"/v1/admin/vendors/:uuid/services/:service/review","type":0,"val":"review","end":""}],
+    types: placeholder as Registry['admin.admin_vendors.review_service']['types'],
+  },
   'admin.admin_vendors.tax_document': {
     methods: ["GET","HEAD"],
     pattern: '/v1/admin/vendors/:uuid/tax/document',
@@ -935,6 +941,12 @@ const routes = {
     pattern: '/v1/admin/vendors/:uuid/reinstate',
     tokens: [{"old":"/v1/admin/vendors/:uuid/reinstate","type":0,"val":"v1","end":""},{"old":"/v1/admin/vendors/:uuid/reinstate","type":0,"val":"admin","end":""},{"old":"/v1/admin/vendors/:uuid/reinstate","type":0,"val":"vendors","end":""},{"old":"/v1/admin/vendors/:uuid/reinstate","type":1,"val":"uuid","end":""},{"old":"/v1/admin/vendors/:uuid/reinstate","type":0,"val":"reinstate","end":""}],
     types: placeholder as Registry['admin.admin_vendors.reinstate']['types'],
+  },
+  'admin.admin_vendors.link_legacy_payout': {
+    methods: ["POST"],
+    pattern: '/v1/admin/vendors/:uuid/legacy-payout-account',
+    tokens: [{"old":"/v1/admin/vendors/:uuid/legacy-payout-account","type":0,"val":"v1","end":""},{"old":"/v1/admin/vendors/:uuid/legacy-payout-account","type":0,"val":"admin","end":""},{"old":"/v1/admin/vendors/:uuid/legacy-payout-account","type":0,"val":"vendors","end":""},{"old":"/v1/admin/vendors/:uuid/legacy-payout-account","type":1,"val":"uuid","end":""},{"old":"/v1/admin/vendors/:uuid/legacy-payout-account","type":0,"val":"legacy-payout-account","end":""}],
+    types: placeholder as Registry['admin.admin_vendors.link_legacy_payout']['types'],
   },
   'admin.admin_users.index': {
     methods: ["GET","HEAD"],

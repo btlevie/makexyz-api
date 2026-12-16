@@ -54,6 +54,8 @@ export default class VendorProfileTransformer extends BaseTransformer<Vendor> {
       responseTime: responseTimeGroup(vendor.responseTimeHours),
       services: services.map((service) => ({
         service: service.service,
+        // Only 'approved' services are shown in the directory.
+        status: service.status,
         active: service.active,
         disabledByAdmin: service.adminDisabledAt !== null,
         rate: service.rate,

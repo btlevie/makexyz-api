@@ -1,4 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import { unclaimedLegacyPayout } from '#services/legacy_payout_account_service'
 import PublicInvitationTransformer from '#transformers/public_invitation_transformer'
 import UserTransformer from '#transformers/user_transformer'
 import { acceptInvitationValidator } from '#validators/invitation'
@@ -38,11 +39,14 @@ export default class InvitationsController {
       // A deleted (archived) account accepts like a new one (invitation_service.ts).
       const found = await findUserByEmail(invitation.email)
       const existingAccount = !!found && !found.archivedAt
+      const payoutAccountOnFile =
+        invitation.role === 'vendor' && !!(await unclaimedLegacyPayout(invitation.email))
       return await serialize(
         PublicInvitationTransformer.transform(
           invitation,
           signedAcceptPath(invitation),
-          existingAccount
+          existingAccount,
+          payoutAccountOnFile
         )
       )
     } catch (error) {

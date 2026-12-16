@@ -20,9 +20,9 @@ import {
  */
 export default class AdminInvitationsController {
   /**
-   * Invites an email as a role. `inviteUrl` is returned only so admins can
-   * share it by hand until mail exists - see the TODO(mail) in
-   * invitation_service.ts#issue.
+   * Invites an email as a role and emails the invitation. `emailSent` says
+   * whether that worked; only when it didn't is `inviteUrl` returned, so the
+   * admin can pass the link on by hand (see invitation_service.ts#issue).
    */
   async store(ctx: HttpContext) {
     const { request, response, serialize, auth } = ctx
@@ -32,7 +32,7 @@ export default class AdminInvitationsController {
     const input = await request.validateUsing(createInvitationValidator)
 
     try {
-      const { invitation, inviteUrl, existingAccount } = await createInvitation(
+      const { invitation, emailSent, inviteUrl, existingAccount } = await createInvitation(
         input,
         auth.getUserOrFail()
       )
@@ -40,8 +40,9 @@ export default class AdminInvitationsController {
       // accepting attaches the vendor/admin record to it.
       return await serialize({
         invitation: InvitationTransformer.transform(invitation),
-        inviteUrl,
         existingAccount,
+        emailSent,
+        ...(inviteUrl ? { inviteUrl } : {}),
       })
     } catch (error) {
       if (error instanceof EmailInUseError) {
@@ -97,7 +98,8 @@ export default class AdminInvitationsController {
       const issued = await resendInvitation(invitation, auth.getUserOrFail())
       return await serialize({
         invitation: InvitationTransformer.transform(issued.invitation),
-        inviteUrl: issued.inviteUrl,
+        emailSent: issued.emailSent,
+        ...(issued.inviteUrl ? { inviteUrl: issued.inviteUrl } : {}),
       })
     } catch (error) {
       if (error instanceof InvitationNotPendingError) {

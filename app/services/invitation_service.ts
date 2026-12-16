@@ -22,17 +22,21 @@
  * stateless and can't be revoked on their own.
  */
 import db from '@adonisjs/lucid/services/db'
+import logger from '@adonisjs/core/services/logger'
+import mail from '@adonisjs/mail/services/main'
 import string from '@adonisjs/core/helpers/string'
 import { signedUrlFor } from '@adonisjs/core/services/url_builder'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 import env from '#start/env'
+import InvitationNotification from '#mails/invitation_notification'
 import AuditEvent from '#models/audit_event'
 import Invitation, { type InvitationStatus } from '#models/invitation'
 import Admin from '#models/admin'
 import User from '#models/user'
 import Vendor from '#models/vendor'
 import { AccountSuspendedError } from '#services/identity_service'
+import { claimLegacyPayoutForInvitation } from '#services/legacy_payout_account_service'
 
 /** How long an invitation (and each link issued for it) stays valid. */
 const INVITATION_TTL_DAYS = 7
@@ -135,8 +139,13 @@ export class InvitationNotPendingError extends Error {
 
 export type IssuedInvitation = {
   invitation: Invitation
-  /** What the admin shares (until mail exists): the frontend invite page carrying the signed API link. */
-  inviteUrl: string
+  /** Whether the invitation email went out (sending is best-effort). */
+  emailSent: boolean
+  /**
+   * The frontend invite page carrying the signed API link - only when the
+   * email failed, so an admin can pass it on by hand rather than being stuck.
+   */
+  inviteUrl?: string
   /** The email already has an account - accepting attaches the record to it (sign-in, no password). */
   existingAccount: boolean
 }
@@ -186,7 +195,7 @@ async function assertInvitable(
 }
 
 /** The signed API path for viewing an invitation - what the invite page receives. */
-function signedShowPath(invitation: Invitation): string {
+export function signedShowPath(invitation: Invitation): string {
   return signedUrlFor(
     'auth.invitations.show',
     { uuid: invitation.uuid },
@@ -203,13 +212,21 @@ export function signedAcceptPath(invitation: Invitation): string {
   )
 }
 
+/** The frontend invite page (ACCOUNT_INVITE_URL), or null when it isn't configured (non-production only). */
+function invitePage(): string | null {
+  return env.get('ACCOUNT_INVITE_URL') || null
+}
+
 /**
  * `${ACCOUNT_INVITE_URL}?link=<signed show path>`. Falls back to the bare
- * signed path when ACCOUNT_INVITE_URL isn't configured (non-production only).
+ * signed path when ACCOUNT_INVITE_URL isn't configured (non-production only) -
+ * fine to hand an admin in development, but never emailed (see
+ * sendInvitationEmail): a mail client turns a path with no host into a dead
+ * `http:///...` link.
  */
 function inviteUrlFor(invitation: Invitation): string {
   const path = signedShowPath(invitation)
-  const page = env.get('ACCOUNT_INVITE_URL')
+  const page = invitePage()
   return page ? `${page}?link=${encodeURIComponent(path)}` : path
 }
 
@@ -250,12 +267,59 @@ async function issue(invitation: Invitation): Promise<IssuedInvitation> {
   const found = await findUserByEmail(invitation.email)
   const existingAccount = !!found && !found.archivedAt
 
-  // TODO(mail): email `inviteUrl` to invitation.email (the invite to join
-  // MakeXYZ as a <role>). Once this is sent, stop returning inviteUrl from the
-  // admin API (admin_invitations_controller.ts) - it's only returned so admins
-  // can share the link by hand until mail exists.
+  const emailSent = await sendInvitationEmail(invitation, inviteUrl, existingAccount)
+  return emailSent
+    ? { invitation, emailSent, existingAccount }
+    : { invitation, emailSent, existingAccount, inviteUrl }
+}
 
-  return { invitation, inviteUrl, existingAccount }
+/**
+ * Where an admin invite's email points: the admin portal, where Google
+ * sign-in accepts it (acceptAdminInvitationByGoogle) - the invite page
+ * refuses admin invites.
+ */
+function adminPortalUrl(): string | null {
+  return env.get('ADMIN_APP_URL')?.replace(/\/+$/, '') || null
+}
+
+/**
+ * Emails the invitation. Best-effort like every other mail (see CLAUDE.md):
+ * a failure is logged and reported back as `false`, never thrown, so the
+ * invitation itself still stands and the admin can resend or share the link.
+ */
+async function sendInvitationEmail(
+  invitation: Invitation,
+  inviteUrl: string,
+  existingAccount: boolean
+): Promise<boolean> {
+  const context = { invitationUuid: invitation.uuid, role: invitation.role }
+  try {
+    // Only ever email an absolute link: a missing page URL means no email,
+    // and the admin gets the link back instead (emailSent: false).
+    if (invitation.role === 'admin' && !adminPortalUrl()) {
+      logger.warn(context, 'Not sending an admin invitation: ADMIN_APP_URL is not set')
+      return false
+    }
+    if (invitation.role === 'vendor' && !invitePage()) {
+      logger.warn(context, 'Not sending a vendor invitation: ACCOUNT_INVITE_URL is not set')
+      return false
+    }
+    const actionUrl = invitation.role === 'admin' ? adminPortalUrl()! : inviteUrl
+    await mail.send(
+      new InvitationNotification(
+        invitation.email,
+        invitation.role,
+        actionUrl,
+        existingAccount,
+        INVITATION_TTL_DAYS
+      )
+    )
+    logger.info(context, 'Sent an invitation email')
+    return true
+  } catch (error) {
+    logger.error({ ...context, error: String(error) }, 'Failed to send an invitation email')
+    return false
+  }
 }
 
 /**
@@ -423,6 +487,10 @@ export async function acceptInvitation(
         { uuid: string.uuid(), userId: user.id, status: 'onboarding' },
         { client: trx }
       )
+      // Payout details from the legacy app registered to this email
+      // (legacy_payout_account_service.ts). Accepting the emailed link proves
+      // the mailbox, which is what those details were keyed to.
+      await claimLegacyPayoutForInvitation(invitation.email, vendor, user.id, trx)
     } else {
       admin = await Admin.query({ client: trx }).where('userId', user.id).first()
       if (admin) {

@@ -93,7 +93,14 @@ test.group('Vendor directory | search', (group) => {
     await setPayoutRate(fdm, pla, '70.00')
     const sla = await listedVendor({ technologies: ['sla'] })
     const designer = await listedVendor({ technologies: ['fdm'] })
-    await VendorService.create({ vendorId: designer.id, service: 'design', active: true })
+    await VendorService.create({
+      vendorId: designer.id,
+      service: 'design',
+      status: 'approved',
+      active: true,
+    })
+    // Listed but not yet approved by an admin - not offered.
+    await VendorService.create({ vendorId: sla.id, service: 'design', active: true })
     // A payout rate alone isn't enough - the technology must be approved too.
     await setPayoutRate(sla, pla, '70.00')
 

@@ -2,12 +2,16 @@ import string from '@adonisjs/core/helpers/string'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
+import mail from '@adonisjs/mail/services/main'
+import env from '#start/env'
+import InvitationNotification from '#mails/invitation_notification'
 import Invitation from '#models/invitation'
 import User from '#models/user'
 import Vendor from '#models/vendor'
 import {
   acceptInviteLink,
   inviteLinkPath,
+  invitationLinkFor,
   makeAdmin,
   signupAs,
   expectStatus,
@@ -26,10 +30,16 @@ test.group('Admin | invitations', (group) => {
 
   group.each.setup(async () => {
     return async () => {
+      mail.restore()
       const truncate = await testUtils.db().truncate()
       await truncate()
     }
   })
+
+  /** The invitation emails `mails` recorded, oldest first. */
+  function invitationEmails(mails: ReturnType<typeof mail.fake>['mails']) {
+    return mails.sent((sent) => sent instanceof InvitationNotification) as InvitationNotification[]
+  }
 
   test('non-admins cannot invite', async ({ client }) => {
     const customer = await signupAs(client, 'customer')
@@ -42,11 +52,12 @@ test.group('Admin | invitations', (group) => {
     response.assertStatus(403)
   })
 
-  test('creates an invitation and returns the invite page URL carrying the signed link', async ({
+  test('creates an invitation and emails the invite page URL carrying the signed link', async ({
     client,
     assert,
   }) => {
     const admin = await signupAs(client, 'admin')
+    const { mails } = mail.fake()
 
     const response = await client
       .post('/v1/admin/invitations')
@@ -54,14 +65,76 @@ test.group('Admin | invitations', (group) => {
       .json({ email: '  Vendor@Example.com ', role: 'vendor' })
 
     response.assertStatus(200)
-    const { invitation, inviteUrl } = (response.body() as any).data
-    assert.equal(invitation.email, 'vendor@example.com')
-    assert.equal(invitation.role, 'vendor')
-    assert.equal(invitation.status, 'pending')
-    assert.equal(invitation.invitedBy.uuid, admin.user.uuid)
-    assert.isTrue(inviteUrl.startsWith('http://localhost:3000/invite?link='))
+    const data = (response.body() as any).data
+    assert.equal(data.invitation.email, 'vendor@example.com')
+    assert.equal(data.invitation.role, 'vendor')
+    assert.equal(data.invitation.status, 'pending')
+    assert.equal(data.invitation.invitedBy.uuid, admin.user.uuid)
+    assert.isTrue(data.emailSent)
+    // The link goes to the invitee, not back to the admin.
+    assert.notProperty(data, 'inviteUrl')
+
+    const [email] = invitationEmails(mails)
+    assert.lengthOf(invitationEmails(mails), 1)
+    email.build()
+    assert.deepEqual(email.message.toJSON().message.to, ['vendor@example.com'])
+    assert.equal(email.role, 'vendor')
+    assert.isTrue(email.actionUrl.startsWith('http://localhost:3000/invite?link='))
     // No personal data in the link - just the invite uuid and its signature.
-    assert.notInclude(inviteLinkPath(inviteUrl), 'example.com')
+    assert.notInclude(inviteLinkPath(email.actionUrl), 'example.com')
+    await expectStatus(client.get(inviteLinkPath(email.actionUrl)), 200)
+  })
+
+  test('returns the link to the admin when the invitation email fails', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await signupAs(client, 'admin')
+    const send = mail.send
+    mail.send = async () => {
+      throw new Error('SES is down')
+    }
+
+    try {
+      const response = await client
+        .post('/v1/admin/invitations')
+        .withSession(admin.session)
+        .json({ email: 'vendor@example.com', role: 'vendor' })
+
+      response.assertStatus(200)
+      const data = (response.body() as any).data
+      assert.isFalse(data.emailSent)
+      assert.isTrue(data.inviteUrl.startsWith('http://localhost:3000/invite?link='))
+      // The invitation stands - the admin can share the link or resend.
+      assert.equal(data.invitation.status, 'pending')
+      await expectStatus(client.get(inviteLinkPath(data.inviteUrl)), 200)
+    } finally {
+      mail.send = send
+    }
+  })
+
+  test('never emails a link without the invite page configured', async ({ client, assert }) => {
+    const admin = await signupAs(client, 'admin')
+    const { mails } = mail.fake()
+    const page = env.get('ACCOUNT_INVITE_URL')
+    env.set('ACCOUNT_INVITE_URL', '')
+
+    try {
+      const response = await client
+        .post('/v1/admin/invitations')
+        .withSession(admin.session)
+        .json({ email: 'vendor@example.com', role: 'vendor' })
+
+      response.assertStatus(200)
+      const data = (response.body() as any).data
+      // A bare path in an email becomes a dead `http:///...` link, so none is sent
+      // and the admin gets the path instead.
+      assert.isFalse(data.emailSent)
+      assert.lengthOf(invitationEmails(mails), 0)
+      assert.isTrue(data.inviteUrl.startsWith('/v1/auth/invitations/'))
+    } finally {
+      env.set('ACCOUNT_INVITE_URL', page!)
+    }
   })
 
   test('invites an existing account, saying the vendor record will be attached to it', async ({
@@ -70,6 +143,7 @@ test.group('Admin | invitations', (group) => {
   }) => {
     const admin = await signupAs(client, 'admin')
     await createUser('Customer@Example.com')
+    const { mails } = mail.fake()
 
     const response = await client
       .post('/v1/admin/invitations')
@@ -78,6 +152,10 @@ test.group('Admin | invitations', (group) => {
 
     response.assertStatus(200)
     assert.isTrue((response.body() as any).data.existingAccount)
+    // The email tells them to sign in rather than create an account.
+    const [email] = invitationEmails(mails)
+    email.build()
+    assert.include(email.message.toJSON().message.text as string, 'already have a MakeXYZ account')
     assert.lengthOf(await Invitation.all(), 1)
     // Nothing is attached until the account holder accepts.
     assert.lengthOf(await Vendor.all(), 0)
@@ -142,6 +220,7 @@ test.group('Admin | invitations', (group) => {
     assert,
   }) => {
     const admin = await signupAs(client, 'admin')
+    const { mails } = mail.fake()
     const invite = (email: string) =>
       client
         .post('/v1/admin/invitations')
@@ -157,9 +236,12 @@ test.group('Admin | invitations', (group) => {
       (first.body() as any).data.invitation.uuid
     )
     assert.lengthOf(await Invitation.all(), 1)
-    // Both links point at the same pending row, so both still work.
-    await expectStatus(client.get(inviteLinkPath((first.body() as any).data.inviteUrl)), 200)
-    await expectStatus(client.get(inviteLinkPath((second.body() as any).data.inviteUrl)), 200)
+    // Each invite emails a link; both point at the same pending row, so both still work.
+    const emails = invitationEmails(mails)
+    assert.lengthOf(emails, 2)
+    for (const email of emails) {
+      await expectStatus(client.get(inviteLinkPath(email.actionUrl)), 200)
+    }
   })
 
   test('resend pushes the expiry out and revives an expired invitation', async ({
@@ -177,6 +259,7 @@ test.group('Admin | invitations', (group) => {
     )
     invitation.expiresAt = DateTime.now().minus({ days: 1 })
     await invitation.save()
+    const { mails } = mail.fake()
 
     const response = await client
       .post(`/v1/admin/invitations/${invitation.uuid}/resend`)
@@ -186,7 +269,10 @@ test.group('Admin | invitations', (group) => {
     assert.equal((response.body() as any).data.invitation.status, 'pending')
     await invitation.refresh()
     assert.isTrue(invitation.expiresAt > DateTime.now().plus({ days: 6 }))
-    await expectStatus(client.get(inviteLinkPath((response.body() as any).data.inviteUrl)), 200)
+    assert.isTrue((response.body() as any).data.emailSent)
+    const emails = invitationEmails(mails)
+    assert.lengthOf(emails, 1)
+    await expectStatus(client.get(inviteLinkPath(emails[0].actionUrl)), 200)
   })
 
   test('accepted and revoked invitations cannot be resent or revoked', async ({ client }) => {
@@ -196,7 +282,7 @@ test.group('Admin | invitations', (group) => {
       .withSession(admin.session)
       .json({ email: 'accepted@example.com', role: 'vendor' })
     await expectStatus(
-      acceptInviteLink(client, inviteLinkPath((accepted.body() as any).data.inviteUrl)),
+      acceptInviteLink(client, await invitationLinkFor('accepted@example.com')),
       200
     )
     const acceptedUuid = (accepted.body() as any).data.invitation.uuid

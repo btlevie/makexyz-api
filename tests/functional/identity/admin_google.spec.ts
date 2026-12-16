@@ -9,7 +9,9 @@ import User from '#models/user'
 import { fakeGoogleCodeExchanger, type GoogleProfile } from '#services/google_oauth_service'
 import { ADMIN_AUTH_SESSION_KEY } from '#services/identity_service'
 import { openInstantOrder } from '#tests/helpers/identity'
-import { expectStatus, inviteLinkPath, makeAdmin, signupAs } from '#tests/helpers/vendors'
+import mail from '@adonisjs/mail/services/main'
+import InvitationNotification from '#mails/invitation_notification'
+import { expectStatus, invitationLinkFor, makeAdmin, signupAs } from '#tests/helpers/vendors'
 
 const ADMIN_APP = 'http://localhost:3001'
 
@@ -318,11 +320,34 @@ test.group('Identity | admin invitations and Google sign-in', (group) => {
     vendor.assertStatus(200)
   })
 
+  test('an admin invite emails the admin portal, not the invite page', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await signupAs(client, 'admin')
+    const { mails } = mail.fake()
+    try {
+      const invited = await inviteAdmin(client, admin.session, 'new-hire@makexyz.com')
+      invited.assertStatus(200)
+      assert.isTrue((invited.body() as any).data.emailSent)
+
+      const sent = mails.sent(
+        (m) => m instanceof InvitationNotification
+      ) as InvitationNotification[]
+      assert.lengthOf(sent, 1)
+      assert.equal(sent[0].role, 'admin')
+      // Google sign-in there accepts it (see the tests below).
+      assert.equal(sent[0].actionUrl, 'http://localhost:3001')
+    } finally {
+      mail.restore()
+    }
+  })
+
   test('an admin invite cannot be accepted with a password', async ({ client, assert }) => {
     const admin = await signupAs(client, 'admin')
     const invited = await inviteAdmin(client, admin.session, 'new-hire@makexyz.com')
     invited.assertStatus(200)
-    const show = await client.get(inviteLinkPath((invited.body() as any).data.inviteUrl))
+    const show = await client.get(await invitationLinkFor('new-hire@makexyz.com'))
     show.assertStatus(200)
 
     const response = await client

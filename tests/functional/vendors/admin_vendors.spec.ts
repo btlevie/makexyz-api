@@ -5,6 +5,7 @@ import drive from '@adonisjs/drive/services/main'
 import AuditEvent from '#models/audit_event'
 import User from '#models/user'
 import Vendor from '#models/vendor'
+import VendorService from '#models/vendor_service'
 import VendorTaxDocument from '#models/vendor_tax_document'
 import VendorTechnologyCapability from '#models/vendor_technology_capability'
 import { createMaterial, setPayoutRate } from '#tests/helpers/payouts'
@@ -250,6 +251,89 @@ test.group('Vendors | admin review', (group) => {
     const vendorEvents = await AuditEvent.query().where('entityType', 'vendor')
     const actions = vendorEvents.map((event) => event.payload.action)
     assert.includeMembers(actions, ['capability_approved', 'tax_document_verified', 'activated'])
+  })
+
+  test('a vendor offering only a service is reviewed and activated with no technology or rates', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await signupAs(client, 'admin')
+    await createMaterial('PLA', 'fdm') // printing materials need no rate from a non-printer
+    const vendor = await createVendor()
+    await completeVendorChecklist(vendor, [], ['design'])
+    vendor.status = 'pending_review'
+    await vendor.save()
+    await client.post(`/v1/admin/vendors/${vendor.uuid}/tax/verify`).withSession(admin.session)
+    const activate = () =>
+      client.post(`/v1/admin/vendors/${vendor.uuid}/activate`).withSession(admin.session)
+
+    // The service still waits for review.
+    let response = await activate()
+    response.assertStatus(422)
+    const reviewed = item((response.body() as any).adminChecklist, 'capabilities_reviewed') as any
+    assert.isFalse(reviewed.complete)
+    assert.include(reviewed.detail, 'design')
+    assert.isTrue(item((response.body() as any).adminChecklist, 'payout_rates').complete)
+
+    const approved = await client
+      .patch(`/v1/admin/vendors/${vendor.uuid}/services/design/review`)
+      .withSession(admin.session)
+      .json({ status: 'approved' })
+    approved.assertStatus(200)
+    assert.deepEqual(
+      (approved.body() as any).data.services.map((s: any) => [s.service, s.status]),
+      [['design', 'approved']]
+    )
+
+    response = await activate()
+    response.assertStatus(200)
+    assert.equal((response.body() as any).data.status, 'active')
+    const actions = (await AuditEvent.query().where('entityType', 'vendor')).map(
+      (event) => event.payload.action
+    )
+    assert.include(actions, 'service_approved')
+  })
+
+  test('a pending technology or service request blocks activation', async ({ client, assert }) => {
+    const admin = await signupAs(client, 'admin')
+    const vendor = await createSubmittedVendor()
+    await completeAdminChecklist(vendor, admin.user)
+    // Listed after the review - still waiting.
+    await VendorService.create({ vendorId: vendor.id, service: 'cnc', active: true })
+
+    const response = await client
+      .post(`/v1/admin/vendors/${vendor.uuid}/activate`)
+      .withSession(admin.session)
+    response.assertStatus(422)
+    assert.isFalse(item((response.body() as any).adminChecklist, 'capabilities_reviewed').complete)
+
+    // Switched off by the vendor, it no longer waits on review.
+    await VendorService.query().where('vendorId', vendor.id).update({ active: false })
+    await expectStatus(
+      client.post(`/v1/admin/vendors/${vendor.uuid}/activate`).withSession(admin.session),
+      200
+    )
+  })
+
+  test('reviewing a service the vendor never listed is 404; an unknown one 422', async ({
+    client,
+  }) => {
+    const admin = await signupAs(client, 'admin')
+    const vendor = await createSubmittedVendor()
+    await expectStatus(
+      client
+        .patch(`/v1/admin/vendors/${vendor.uuid}/services/scanning/review`)
+        .withSession(admin.session)
+        .json({ status: 'approved' }),
+      404
+    )
+    await expectStatus(
+      client
+        .patch(`/v1/admin/vendors/${vendor.uuid}/services/welding/review`)
+        .withSession(admin.session)
+        .json({ status: 'approved' }),
+      422
+    )
   })
 
   test('only vendors pending review can be activated', async ({ client }) => {

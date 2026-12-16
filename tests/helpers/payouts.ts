@@ -22,11 +22,13 @@ export async function makePayoutReady(
     const { accountId } = await fakeStripeConnectClient.createExpressAccount({
       email: null,
       vendorUuid: vendor.uuid,
+      country: 'US',
     })
     fakeStripeConnectClient.setPayoutsEnabled(accountId, true)
     vendor.merge({
       payoutProvider: 'stripe',
       stripeAccountId: accountId,
+      stripeAccountCountry: 'US',
       stripePayoutsEnabled: true,
     })
   } else {

@@ -65,6 +65,14 @@ export class ProfileBlockedError extends Error {
   }
 }
 
+/** The SQL form of VendorService#isListed - keep them in sync. */
+export function whereServiceListed(query: ModelQueryBuilderContract<typeof VendorService>) {
+  return query
+    .where('vendor_services.status', 'approved')
+    .where('vendor_services.active', true)
+    .whereNull('vendor_services.admin_disabled_at')
+}
+
 /** The SQL form of Vendor#isListed - keep them in sync. */
 export function whereListed(query: ModelQueryBuilderContract<typeof Vendor>) {
   return query
@@ -229,6 +237,12 @@ export interface ServiceInput {
  * Replaces the vendor's offered services: listed ones are created or
  * updated (and switched on), ones not listed are switched off. Rows are kept,
  * so a service an admin turned off stays off.
+ *
+ * Like technologies (vendor_onboarding_service.ts#setCapabilities), each
+ * service needs an admin's approval (reviewService): a new one, or one
+ * rejected before and listed again, becomes 'requested'. A requested or
+ * approved one keeps its status - editing the rate or description doesn't
+ * send it back for review (the description is moderated instead).
  */
 export async function setServices(
   vendor: Vendor,
@@ -262,10 +276,13 @@ export async function setServices(
       if (row) {
         row.useTransaction(trx)
         row.merge(values)
+        if (row.status === 'rejected') {
+          row.merge({ status: 'requested', reviewedAt: null, reviewedById: null })
+        }
         await row.save()
       } else {
         await VendorService.create(
-          { vendorId: vendor.id, service: input.service, ...values },
+          { vendorId: vendor.id, service: input.service, status: 'requested', ...values },
           { client: trx }
         )
       }
@@ -421,11 +438,10 @@ export async function loadDirectoryData(
       .where('status', 'approved')
       .orderBy('technology', 'asc'),
     VendorPayoutRate.query().whereIn('vendorId', vendorIds).preload('material'),
-    VendorService.query()
-      .whereIn('vendorId', vendorIds)
-      .where('active', true)
-      .whereNull('adminDisabledAt')
-      .orderBy('service', 'asc'),
+    whereServiceListed(VendorService.query().whereIn('vendorId', vendorIds)).orderBy(
+      'service',
+      'asc'
+    ),
     VendorIndicativePrice.query().whereIn('vendorId', vendorIds),
     VendorImage.query()
       .whereIn('vendorId', vendorIds)

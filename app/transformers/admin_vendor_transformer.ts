@@ -3,6 +3,7 @@ import type Vendor from '#models/vendor'
 import { getAdminChecklist, getOnboardingSnapshot } from '#services/vendor_onboarding_service'
 import { onboardingPayload } from '#transformers/vendor_onboarding_transformer'
 import { payoutMethodStatus } from '#services/vendor_payout_method_service'
+import { payoutAccountOnFile } from '#services/legacy_payout_account_service'
 
 /** The admin review view of a vendor: the onboarding payload plus the admin-side checklist. */
 export default class AdminVendorTransformer extends BaseTransformer<Vendor> {
@@ -28,6 +29,8 @@ export default class AdminVendorTransformer extends BaseTransformer<Vendor> {
         status: payoutMethodStatus(vendor),
         error: vendor.payoutMethodError,
         holdDays: vendor.payoutHoldDays,
+        // What was linked from the legacy app, if anything.
+        accountOnFile: payoutAccountOnFile(snapshot.legacyPayout),
       },
     }
   }

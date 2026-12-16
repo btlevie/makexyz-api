@@ -11,6 +11,7 @@ import {
   refreshStripeStatus,
   startPaypalConnect,
   startStripeOnboarding,
+  StripeCountryError,
 } from '#services/vendor_payout_method_service'
 
 /**
@@ -53,8 +54,15 @@ export default class VendorPayoutMethodsController {
       return response.forbidden({ error: 'No vendor record for this account' })
     }
 
-    const url = await startStripeOnboarding(vendor)
-    return await serialize({ url })
+    try {
+      const url = await startStripeOnboarding(vendor)
+      return await serialize({ url })
+    } catch (error) {
+      if (error instanceof StripeCountryError) {
+        return response.unprocessableEntity({ error: error.message, code: error.code })
+      }
+      throw error
+    }
   }
 
   /** Starts Log in with PayPal - returns the PayPal sign-in URL. */

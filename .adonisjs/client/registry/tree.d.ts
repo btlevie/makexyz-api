@@ -263,12 +263,14 @@ export interface ApiDefinition {
       index: typeof routes['admin.admin_vendors.index']
       show: typeof routes['admin.admin_vendors.show']
       reviewCapability: typeof routes['admin.admin_vendors.review_capability']
+      reviewService: typeof routes['admin.admin_vendors.review_service']
       taxDocument: typeof routes['admin.admin_vendors.tax_document']
       verifyTax: typeof routes['admin.admin_vendors.verify_tax']
       rejectTax: typeof routes['admin.admin_vendors.reject_tax']
       activate: typeof routes['admin.admin_vendors.activate']
       suspend: typeof routes['admin.admin_vendors.suspend']
       reinstate: typeof routes['admin.admin_vendors.reinstate']
+      linkLegacyPayout: typeof routes['admin.admin_vendors.link_legacy_payout']
     }
     adminUsers: {
       index: typeof routes['admin.admin_users.index']

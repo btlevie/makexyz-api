@@ -213,6 +213,30 @@ test.group('Vendor directory | profiles', (group) => {
         ],
       })
     services.assertStatus(200)
+    // Listed services wait for an admin's approval, like technologies.
+    assert.deepEqual(
+      dataOf(services).services.map((entry: any) => [entry.service, entry.status]),
+      [
+        ['design', 'requested'],
+        ['scanning', 'requested'],
+      ]
+    )
+    const unreviewed = await client.get(`/v1/vendors/${vendor.profileSlug ?? 'acme-print'}`)
+    assert.lengthOf(dataOf(unreviewed).services, 0)
+    assert.lengthOf(
+      dataOf(await client.post('/v1/vendors/search').json({ service: 'design' })).vendors,
+      0
+    )
+    for (const service of ['design', 'scanning']) {
+      await expectStatus(
+        client
+          .patch(`/v1/admin/vendors/${vendor.uuid}/services/${service}/review`)
+          .withSession(adminSession)
+          .json({ status: 'approved' }),
+        200
+      )
+    }
+
     const prices = await client
       .put('/v1/vendor/profile/prices')
       .withSession(session)

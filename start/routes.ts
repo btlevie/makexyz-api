@@ -535,12 +535,22 @@ router
           controllers.AdminVendors,
           'reviewCapability',
         ])
+        router.patch('vendors/:uuid/services/:service/review', [
+          controllers.AdminVendors,
+          'reviewService',
+        ])
         router.get('vendors/:uuid/tax/document', [controllers.AdminVendors, 'taxDocument'])
         router.post('vendors/:uuid/tax/verify', [controllers.AdminVendors, 'verifyTax'])
         router.post('vendors/:uuid/tax/reject', [controllers.AdminVendors, 'rejectTax'])
         router.post('vendors/:uuid/activate', [controllers.AdminVendors, 'activate'])
         router.post('vendors/:uuid/suspend', [controllers.AdminVendors, 'suspend'])
         router.post('vendors/:uuid/reinstate', [controllers.AdminVendors, 'reinstate'])
+        // Links legacy payout details for a vendor who accepted their
+        // invitation with a different email (legacy_payout_account_service.ts).
+        router.post('vendors/:uuid/legacy-payout-account', [
+          controllers.AdminVendors,
+          'linkLegacyPayout',
+        ])
         // Account-wide suspension for any user - covers both the customer and
         // vendor roles (account_suspension_service.ts).
         router.get('users', [controllers.AdminUsers, 'index'])

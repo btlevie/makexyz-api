@@ -5,7 +5,10 @@ import Material from '#models/material'
 import Admin from '#models/admin'
 import User from '#models/user'
 import { ACTIVE_ROLE_SESSION_KEY, ADMIN_AUTH_SESSION_KEY } from '#services/identity_service'
+import Invitation from '#models/invitation'
+import { normalizeEmail, signedShowPath } from '#services/invitation_service'
 import type Vendor from '#models/vendor'
+import VendorService from '#models/vendor_service'
 import VendorTaxDocument from '#models/vendor_tax_document'
 import VendorTechnologyCapability from '#models/vendor_technology_capability'
 import { createAddress } from '#services/address_service'
@@ -23,7 +26,7 @@ import { signupCustomer } from '#tests/helpers/signup'
 export function activeVendorAttributes() {
   return {
     status: 'active' as const,
-    agreementVersion: env.get('VENDOR_AGREEMENT_VERSION') ?? null,
+    agreementVersion: env.get('VENDOR_AGREEMENT_VERSION'),
   }
 }
 
@@ -39,6 +42,21 @@ export function listedVendorAttributes(slug = `vendor-${string.generateRandom(8)
     profileSlug: slug.replace(/[^a-z0-9-]/g, 'x'),
     profileModerationStatus: 'approved' as const,
   }
+}
+
+/**
+ * Gives the vendor an approved printing technology - what reaching other
+ * customers' instant-quote projects needs on top of being active
+ * (project_grant_service.ts#canReachAnyProject).
+ */
+export async function approvePrinting(
+  vendor: Vendor,
+  technology: VendorTechnologyCapability['technology'] = 'fdm'
+) {
+  return VendorTechnologyCapability.updateOrCreate(
+    { vendorId: vendor.id, technology },
+    { status: 'approved', isPreferred: false }
+  )
 }
 
 /** Makes the user an admin - an active `admins` row (identity comes from records). */
@@ -87,11 +105,24 @@ export async function signupAs(client: any, role: 'admin' | 'customer') {
   return { session: response.session(), user }
 }
 
-/** The signed API path inside an admin's `inviteUrl` (`…?link=<encoded path>`). */
+/** The signed API path inside an invite page URL (`…?link=<encoded path>`). */
 export function inviteLinkPath(inviteUrl: string): string {
   const link = new URL(inviteUrl).searchParams.get('link')
   if (!link) throw new Error(`No link in ${inviteUrl}`)
   return link
+}
+
+/**
+ * The signed show path for the latest invitation to `email` - what its
+ * invitation email links to. Built from the row rather than read from the
+ * faked mail, so specs keep their own mail recorders.
+ */
+export async function invitationLinkFor(email: string) {
+  const invitation = await Invitation.query()
+    .where('email', normalizeEmail(email))
+    .orderBy('id', 'desc')
+    .firstOrFail()
+  return signedShowPath(invitation)
 }
 
 /** Admin invites `email` as a vendor; returns the signed show path. */
@@ -101,7 +132,7 @@ export async function inviteVendor(client: any, adminSession: any, email: string
     .withSession(adminSession)
     .json({ email, role: 'vendor' })
   response.assertStatus(200)
-  return inviteLinkPath(response.body().data.inviteUrl)
+  return invitationLinkFor(email)
 }
 
 /** Follows an invite link the way the frontend does: GET it, then POST to its acceptUrl. */
@@ -115,17 +146,20 @@ export async function acceptInviteLink(client: any, linkPath: string, password =
 
 /**
  * Fills in everything on the vendor's own checklist directly (profile,
- * default address, a requested capability, current agreement, tax form,
- * payout method) - for specs about what happens after it, not the steps.
+ * default address, a requested capability and/or service, current agreement,
+ * tax form, payout method) - for specs about what happens after it, not the
+ * steps. Pass no technologies and some `services` for a vendor that doesn't
+ * print.
  */
 export async function completeVendorChecklist(
   vendor: Vendor,
-  technologies: VendorTechnologyCapability['technology'][] = ['fdm']
+  technologies: VendorTechnologyCapability['technology'][] = ['fdm'],
+  services: VendorService['service'][] = []
 ) {
   vendor.merge({
     displayName: 'Acme Print',
     legalName: 'Acme Print LLC',
-    agreementVersion: env.get('VENDOR_AGREEMENT_VERSION') ?? null,
+    agreementVersion: env.get('VENDOR_AGREEMENT_VERSION'),
     agreementAcceptedAt: DateTime.now(),
     taxClassification: 'llc',
   })
@@ -149,6 +183,12 @@ export async function completeVendorChecklist(
       { status: 'requested', isPreferred: false }
     )
   }
+  for (const service of services) {
+    await VendorService.updateOrCreate(
+      { vendorId: vendor.id, service },
+      { status: 'requested', active: true }
+    )
+  }
 
   await VendorTaxDocument.create({
     uuid: string.uuid(),
@@ -162,14 +202,18 @@ export async function completeVendorChecklist(
 }
 
 /**
- * Everything on the admin checklist, directly: capabilities approved, tax
- * form verified, and a payout rate for every material of an approved
- * technology.
+ * Everything on the admin checklist, directly: capabilities and services
+ * approved, tax form verified, and a payout rate for every material of an
+ * approved technology.
  */
 export async function completeAdminChecklist(vendor: Vendor, admin: User) {
-  await VendorTechnologyCapability.query()
-    .where('vendorId', vendor.id)
-    .update({ status: 'approved', reviewed_at: DateTime.now().toSQL(), reviewed_by_id: admin.id })
+  const reviewed = {
+    status: 'approved',
+    reviewed_at: DateTime.now().toSQL(),
+    reviewed_by_id: admin.id,
+  }
+  await VendorTechnologyCapability.query().where('vendorId', vendor.id).update(reviewed)
+  await VendorService.query().where('vendorId', vendor.id).update(reviewed)
 
   await VendorTaxDocument.query()
     .where('vendorId', vendor.id)

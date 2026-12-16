@@ -8,8 +8,25 @@ import { activeVendorAttributes, withRole } from '#tests/helpers/vendors'
 import { fakePaypalIdentityClient } from '#services/paypal_identity_service'
 import { fakeStripeConnectClient } from '#services/stripe_connect_service'
 import { signupCustomer } from '#tests/helpers/signup'
+import Address from '#models/address'
+import { createAddress } from '#services/address_service'
+import { STRIPE_COUNTRY_MOVED_ERROR } from '#services/vendor_payout_method_service'
 
-async function signupVendor(client: any) {
+async function addBusinessAddress(vendor: Vendor, country: string | null = 'US') {
+  if (!country) return null
+  return createAddress({
+    ownerType: 'vendor',
+    vendorId: vendor.id,
+    recipientName: 'Vendor',
+    line1: '1 Main St',
+    city: 'Springfield',
+    postalCode: '12345',
+    country,
+    isDefault: true,
+  })
+}
+
+async function signupVendor(client: any, country: string | null = 'US') {
   const email = `vendor-${string.uuid()}@test.com`
   const response = await signupCustomer(client, {
     firstName: 'Vendor',
@@ -25,6 +42,7 @@ async function signupVendor(client: any) {
     userId: user.id,
     ...activeVendorAttributes(),
   })
+  await addBusinessAddress(vendor, country)
 
   // Signed up as a customer, so act as the vendor.
   return { session: withRole(response.session(), 'vendor'), user, vendor }
@@ -187,6 +205,113 @@ test.group('Payouts | vendor payout method', (group) => {
       state: secondState,
     })
     response.assertStatus(409)
+  })
+
+  test('a non-US vendor in a supported country gets a cross-border Stripe account', async ({
+    client,
+    assert,
+  }) => {
+    const { session, vendor } = await signupVendor(client, 'DE')
+
+    const response = await client
+      .post('/v1/vendor/payout-method/stripe/onboarding')
+      .withSession(session)
+
+    response.assertStatus(200)
+    await vendor.refresh()
+    assert.equal(vendor.stripeAccountCountry, 'DE')
+    assert.equal(fakeStripeConnectClient.accounts.get(vendor.stripeAccountId!)?.country, 'DE')
+
+    const onboarding = await client.get('/v1/vendor/onboarding').withSession(session)
+    assert.deepEqual((onboarding.body() as any).data.payoutOptions, {
+      businessCountry: 'DE',
+      availableProviders: ['stripe', 'paypal'],
+    })
+  })
+
+  test('Stripe needs a business address in a supported country', async ({ client, assert }) => {
+    const unsupported = await signupVendor(client, 'BR')
+    const refused = await client
+      .post('/v1/vendor/payout-method/stripe/onboarding')
+      .withSession(unsupported.session)
+    refused.assertStatus(422)
+    assert.equal((refused.body() as any).code, 'country_unsupported')
+    assert.include((refused.body() as any).error, 'PayPal')
+
+    const onboarding = await client.get('/v1/vendor/onboarding').withSession(unsupported.session)
+    const data = (onboarding.body() as any).data
+    assert.deepEqual(data.payoutOptions.availableProviders, ['paypal'])
+    const item = data.checklist.find((entry: any) => entry.key === 'payout_method')
+    assert.include(item.detail, "Stripe payouts aren't available in BR")
+
+    const noAddress = await signupVendor(client, null)
+    const needsAddress = await client
+      .post('/v1/vendor/payout-method/stripe/onboarding')
+      .withSession(noAddress.session)
+    needsAddress.assertStatus(422)
+    assert.equal((needsAddress.body() as any).code, 'address_required')
+
+    assert.equal(fakeStripeConnectClient.accounts.size, 0)
+  })
+
+  test('moving country flags Stripe payouts until the vendor reconnects', async ({
+    client,
+    assert,
+  }) => {
+    const { session, vendor } = await signupVendor(client, 'US')
+    await client.post('/v1/vendor/payout-method/stripe/onboarding').withSession(session)
+    await vendor.refresh()
+    const usAccount = vendor.stripeAccountId!
+    fakeStripeConnectClient.setPayoutsEnabled(usAccount, true)
+
+    const address = await Address.query().where('vendorId', vendor.id).firstOrFail()
+    const moved = await client
+      .patch(`/v1/vendor/addresses/${address.uuid}`)
+      .withSession(session)
+      .json({ country: 'CA' })
+    moved.assertStatus(200)
+
+    // Stripe still has payouts enabled on the US account - that doesn't fix it.
+    const flagged = await client.get('/v1/vendor/payout-method').withSession(session)
+    const flaggedData = flagged.body().data as Record<string, any>
+    assert.equal(flaggedData.status, 'needs_attention')
+    assert.equal(flaggedData.error, STRIPE_COUNTRY_MOVED_ERROR)
+
+    // Reconnecting makes a new account in the new country.
+    await client.post('/v1/vendor/payout-method/stripe/onboarding').withSession(session)
+    await vendor.refresh()
+    assert.notEqual(vendor.stripeAccountId, usAccount)
+    assert.equal(vendor.stripeAccountCountry, 'CA')
+
+    fakeStripeConnectClient.setPayoutsEnabled(vendor.stripeAccountId!, true)
+    const ready = await client.get('/v1/vendor/payout-method').withSession(session)
+    assert.equal((ready.body().data as Record<string, any>).status, 'ready')
+  })
+
+  test('moving back to the account country clears the flag', async ({ client, assert }) => {
+    const { session, vendor } = await signupVendor(client, 'US')
+    await client.post('/v1/vendor/payout-method/stripe/onboarding').withSession(session)
+    await vendor.refresh()
+    fakeStripeConnectClient.setPayoutsEnabled(vendor.stripeAccountId!, true)
+    const address = await Address.query().where('vendorId', vendor.id).firstOrFail()
+
+    await client
+      .patch(`/v1/vendor/addresses/${address.uuid}`)
+      .withSession(session)
+      .json({ country: 'CA' })
+    await vendor.refresh()
+    assert.equal(vendor.payoutMethodError, STRIPE_COUNTRY_MOVED_ERROR)
+
+    const current = await Address.query()
+      .where('vendorId', vendor.id)
+      .where('isDefault', true)
+      .firstOrFail()
+    await client
+      .patch(`/v1/vendor/addresses/${current.uuid}`)
+      .withSession(session)
+      .json({ country: 'US' })
+    await vendor.refresh()
+    assert.isNull(vendor.payoutMethodError)
   })
 
   test('non-vendors cannot use payout setup', async ({ client }) => {

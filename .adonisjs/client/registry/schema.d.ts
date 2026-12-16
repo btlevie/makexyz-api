@@ -1795,6 +1795,18 @@ export interface Registry {
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_vendors_controller').default['reviewCapability']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'admin.admin_vendors.review_service': {
+    methods: ["PATCH"]
+    pattern: '/v1/admin/vendors/:uuid/services/:service/review'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_vendor').reviewServiceValidator)>>
+      paramsTuple: [ParamValue, ParamValue]
+      params: { uuid: ParamValue; service: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_vendor').reviewServiceValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_vendors_controller').default['reviewService']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_vendors_controller').default['reviewService']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'admin.admin_vendors.tax_document': {
     methods: ["GET","HEAD"]
     pattern: '/v1/admin/vendors/:uuid/tax/document'
@@ -1865,6 +1877,18 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_vendors_controller').default['reinstate']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_vendors_controller').default['reinstate']>>>
+    }
+  }
+  'admin.admin_vendors.link_legacy_payout': {
+    methods: ["POST"]
+    pattern: '/v1/admin/vendors/:uuid/legacy-payout-account'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/admin_vendor').linkLegacyPayoutValidator)>>
+      paramsTuple: [ParamValue]
+      params: { uuid: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/admin_vendor').linkLegacyPayoutValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_vendors_controller').default['linkLegacyPayout']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_vendors_controller').default['linkLegacyPayout']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'admin.admin_users.index': {

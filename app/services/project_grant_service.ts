@@ -15,9 +15,11 @@
  */
 import encryption from '@adonisjs/core/services/encryption'
 import type { HttpContext } from '@adonisjs/core/http'
+import Order from '#models/order'
 import Project from '#models/project'
 import ProjectFile from '#models/project_file'
 import type Vendor from '#models/vendor'
+import VendorTechnologyCapability from '#models/vendor_technology_capability'
 import env from '#start/env'
 import {
   actingCustomer,
@@ -70,14 +72,41 @@ export async function isVendor(ctx: HttpContext): Promise<boolean> {
   return !!vendor && VETTED_VENDOR_STATUSES.includes(vendor.status)
 }
 
+/** Per-request cache for vendorPrints - several checks can run in one request. */
+const printsCache = new WeakMap<HttpContext, Promise<boolean>>()
+
 /**
- * Whether the caller may reach projects beyond their own: admins, and vetted
- * vendors acting as vendors (isVendor). Which projects exactly is
+ * Whether the vendor has an approved printing technology. Instant-quote
+ * projects are printing work, so only these vendors reach them; a vendor
+ * offering only services (design, scanning, CNC) works on its own manual
+ * projects - see docs/VENDOR_ONBOARDING.md.
+ */
+function vendorPrints(ctx: HttpContext, vendor: Vendor): Promise<boolean> {
+  let cached = printsCache.get(ctx)
+  if (!cached) {
+    cached = VendorTechnologyCapability.query()
+      .where('vendorId', vendor.id)
+      .where('status', 'approved')
+      .first()
+      .then((capability) => capability !== null)
+    printsCache.set(ctx, cached)
+  }
+  return cached
+}
+
+/**
+ * Whether the caller may reach instant-quote projects beyond their own:
+ * admins, and vetted vendors acting as vendors (isVendor) with an approved
+ * printing technology. Every caller of this is about instant-quote work (lock
+ * overrides, staff quote edits, slicing progress); which project exactly is
  * canReachProject's call. Async - always `await` it (an un-awaited Promise is
  * truthy).
  */
 export async function canReachAnyProject(ctx: HttpContext): Promise<boolean> {
-  return (await resolveIsAdmin(ctx)) || (await isVendor(ctx))
+  if (await resolveIsAdmin(ctx)) return true
+  if (!(await isVendor(ctx))) return false
+  const { vendor } = await loadIdentity(ctx)
+  return !!vendor && (await vendorPrints(ctx, vendor))
 }
 
 /**
@@ -94,10 +123,12 @@ export function isAdmin(ctx: HttpContext): boolean {
 }
 
 /**
- * Whether admin/vendor access (see canReachAnyProject) reaches this project.
- * An instant-quote project is white-label work any vetted vendor may need to
- * see, but a manual project belongs to one vendor and its customer
- * (docs/plans/manual_quotes.md, section 3) - only admins and that vendor.
+ * Whether admin/vendor access reaches this project. An instant-quote project
+ * is white-label printing work any vetted vendor with an approved technology
+ * may need to see (canReachAnyProject) - and a vendor that already holds an
+ * order on it keeps access even if its technologies change. A manual project
+ * belongs to one vendor and its customer (docs/plans/manual_quotes.md,
+ * section 3) - only admins and that vendor, whatever it offers.
  * Never the vendor's own project as a customer: a user who is both can't use
  * vendor powers (lock overrides and the like) on their own work.
  */
@@ -106,7 +137,15 @@ export async function canReachProject(ctx: HttpContext, project: Project): Promi
   if (!(await isVendor(ctx))) return false
   const { vendor } = await loadIdentity(ctx)
   if (!vendor) return false
-  if (project.source === 'manual' && vendor.id !== project.vendorId) return false
+  if (project.source === 'manual') {
+    if (vendor.id !== project.vendorId) return false
+  } else if (!(await vendorPrints(ctx, vendor))) {
+    const holdsOrder = await Order.query()
+      .where('projectId', project.id)
+      .where('vendorId', vendor.id)
+      .first()
+    if (!holdsOrder) return false
+  }
   return !(await isSameParty({ customerId: project.customerId, vendor }))
 }
 
@@ -120,7 +159,9 @@ export async function resolveProjectAsAdminVendorOrOwner(
   ctx: HttpContext,
   projectUuid: string
 ): Promise<Project | null> {
-  if (await canReachAnyProject(ctx)) {
+  // Any vetted vendor (not only canReachAnyProject's printing vendors), so a
+  // service-only vendor still reaches its own manual projects.
+  if ((await resolveIsAdmin(ctx)) || (await isVendor(ctx))) {
     const project = await Project.findBy('uuid', projectUuid)
     if (project && (await canReachProject(ctx, project))) return project
   }

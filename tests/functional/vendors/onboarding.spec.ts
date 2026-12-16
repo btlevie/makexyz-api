@@ -5,6 +5,14 @@ import User from '#models/user'
 import Vendor from '#models/vendor'
 import VendorTaxDocument from '#models/vendor_tax_document'
 import VendorTechnologyCapability from '#models/vendor_technology_capability'
+import Address from '#models/address'
+import { createAddress } from '#services/address_service'
+import { DateTime } from 'luxon'
+import env from '#start/env'
+import {
+  currentAgreementEffectiveAt,
+  hasCurrentAgreement,
+} from '#services/vendor_onboarding_service'
 import {
   acceptInviteLink,
   completeVendorChecklist,
@@ -24,6 +32,29 @@ async function newVendor(client: any) {
   const user = await User.findByOrFail('email', 'vendor@example.com')
   const vendor = await Vendor.findByOrFail('userId', user.id)
   return { session: accepted.session(), vendor, admin }
+}
+
+/** Gives the vendor a default business address in `country`. */
+async function addBusinessAddress(vendor: Vendor, country = 'US') {
+  return createAddress({
+    ownerType: 'vendor',
+    vendorId: vendor.id,
+    recipientName: 'Acme Print',
+    line1: '1 Main St',
+    city: country === 'US' ? 'Oakland' : 'Berlin',
+    state: country === 'US' ? 'CA' : null,
+    postalCode: country === 'US' ? '94600' : '10115',
+    country,
+    isDefault: true,
+  })
+}
+
+function uploadTax(client: any, session: any, taxClassification: string, formType: string) {
+  return client
+    .put('/v1/vendor/onboarding/tax')
+    .withSession(session)
+    .fields({ taxClassification, formType })
+    .file('file', PDF, { filename: `${formType}.pdf`, contentType: 'application/pdf' })
 }
 
 function checklistItem(body: any, key: string) {
@@ -170,13 +201,85 @@ test.group('Vendors | onboarding', (group) => {
       (dropped.body() as any).data.capabilities.map((c: any) => c.technology),
       ['sla']
     )
+
+    // A vendor can drop printing entirely - then nothing is offered until
+    // they list a technology or a service again.
+    const none = await client
+      .put('/v1/vendor/onboarding/capabilities')
+      .withSession(session)
+      .json({ technologies: [] })
+    none.assertStatus(200)
+    assert.lengthOf((none.body() as any).data.capabilities, 0)
+    assert.isFalse(checklistItem(none.body() as any, 'capabilities').complete)
+  })
+
+  test('a vendor that does not print completes the offering item with a service', async ({
+    client,
+    assert,
+  }) => {
+    const { session, vendor, admin } = await newVendor(client)
+    const listed = await client
+      .put('/v1/vendor/profile/services')
+      .withSession(session)
+      .json({ services: [{ service: 'design', rate: '85.00' }] })
+    listed.assertStatus(200)
+    assert.deepEqual(
+      (listed.body() as any).data.services.map((s: any) => [s.service, s.status]),
+      [['design', 'requested']]
+    )
+
+    const onboarding = await client.get('/v1/vendor/onboarding').withSession(session)
+    assert.isTrue(checklistItem(onboarding.body() as any, 'capabilities').complete)
+    assert.deepEqual(
+      (onboarding.body() as any).data.services.map((s: any) => [s.service, s.status]),
+      [['design', 'requested']]
+    )
+
+    // A rejected service no longer counts, and listing it again re-requests it.
     await expectStatus(
       client
-        .put('/v1/vendor/onboarding/capabilities')
-        .withSession(session)
-        .json({ technologies: [] }),
-      422
+        .patch(`/v1/admin/vendors/${vendor.uuid}/services/design/review`)
+        .withSession(admin.session)
+        .json({ status: 'rejected' }),
+      200
     )
+    const rejected = await client.get('/v1/vendor/onboarding').withSession(session)
+    assert.isFalse(checklistItem(rejected.body() as any, 'capabilities').complete)
+
+    const again = await client
+      .put('/v1/vendor/profile/services')
+      .withSession(session)
+      .json({ services: [{ service: 'design', rate: '90.00' }] })
+    assert.deepEqual(
+      (again.body() as any).data.services.map((s: any) => [s.service, s.status]),
+      [['design', 'requested']]
+    )
+
+    // An approved service stays approved when the vendor edits its rate.
+    await expectStatus(
+      client
+        .patch(`/v1/admin/vendors/${vendor.uuid}/services/design/review`)
+        .withSession(admin.session)
+        .json({ status: 'approved' }),
+      200
+    )
+    const edited = await client
+      .put('/v1/vendor/profile/services')
+      .withSession(session)
+      .json({ services: [{ service: 'design', rate: '95.00' }] })
+    assert.deepEqual(
+      (edited.body() as any).data.services.map((s: any) => [s.service, s.status]),
+      [['design', 'approved']]
+    )
+
+    // A service the vendor switched off doesn't count.
+    const off = await client
+      .put('/v1/vendor/profile/services')
+      .withSession(session)
+      .json({ services: [] })
+    off.assertStatus(200)
+    const nothing = await client.get('/v1/vendor/onboarding').withSession(session)
+    assert.isFalse(checklistItem(nothing.body() as any, 'capabilities').complete)
   })
 
   test('only the current agreement version can be accepted', async ({ client, assert }) => {
@@ -233,12 +336,78 @@ test.group('Vendors | onboarding', (group) => {
     assert.include(agreement.detail, 'updated')
   })
 
+  test('the agreement can be accepted before its effective date', async ({
+    client,
+    assert,
+    cleanup,
+  }) => {
+    env.set('VENDOR_AGREEMENT_EFFECTIVE_AT', '2099-01-01')
+    cleanup(() => env.set('VENDOR_AGREEMENT_EFFECTIVE_AT', ''))
+    const { session, vendor } = await newVendor(client)
+
+    const before = await client.get('/v1/vendor/onboarding').withSession(session)
+    assert.equal((before.body() as any).data.agreement.effectiveAt, '2099-01-01T00:00:00.000Z')
+    // New vendors sign the upcoming version straight away.
+    assert.isFalse(checklistItem(before.body() as any, 'agreement').complete)
+
+    const accepted = await client
+      .post('/v1/vendor/onboarding/agreement')
+      .withSession(session)
+      .json({ version: AGREEMENT_VERSION })
+    accepted.assertStatus(200)
+    assert.isTrue(checklistItem(accepted.body() as any, 'agreement').complete)
+    await vendor.refresh()
+    assert.equal(vendor.agreementVersion, AGREEMENT_VERSION)
+  })
+
+  test('a new version only gates orders and quotes from its effective date', async ({
+    client,
+    assert,
+    cleanup,
+  }) => {
+    cleanup(() => env.set('VENDOR_AGREEMENT_EFFECTIVE_AT', ''))
+    const { session, vendor } = await newVendor(client)
+    vendor.agreementVersion = '2025-01-01'
+    await vendor.save()
+    const never = new Vendor()
+    never.agreementVersion = null
+
+    // No date set: in effect at once.
+    assert.isNull(currentAgreementEffectiveAt())
+    assert.isFalse(hasCurrentAgreement(vendor))
+
+    env.set('VENDOR_AGREEMENT_EFFECTIVE_AT', '2099-01-01')
+    // Before the date, an earlier version still counts - but no version never does.
+    assert.isTrue(hasCurrentAgreement(vendor))
+    assert.isFalse(hasCurrentAgreement(never))
+    assert.isFalse(hasCurrentAgreement(vendor, DateTime.fromISO('2099-01-01T00:00:00Z')))
+
+    // The checklist still shows the update as due.
+    const response = await client.get('/v1/vendor/onboarding').withSession(session)
+    const agreement = checklistItem(response.body() as any, 'agreement')
+    assert.isFalse(agreement.complete)
+    assert.include(agreement.detail, 'updated')
+
+    env.set('VENDOR_AGREEMENT_EFFECTIVE_AT', '2020-01-01')
+    assert.isFalse(hasCurrentAgreement(vendor))
+
+    vendor.agreementVersion = AGREEMENT_VERSION
+    assert.isTrue(hasCurrentAgreement(vendor))
+  })
+
+  test('an invalid effective date is never read as "now"', async ({ assert, cleanup }) => {
+    cleanup(() => env.set('VENDOR_AGREEMENT_EFFECTIVE_AT', ''))
+    env.set('VENDOR_AGREEMENT_EFFECTIVE_AT', 'next tuesday')
+    assert.throws(() => currentAgreementEffectiveAt(), /not a valid ISO date/)
+  })
+
   test('uploads a tax form to the private disk as a new current document', async ({
     client,
     assert,
   }) => {
     const disk = drive.fake('s3')
     const { session, vendor } = await newVendor(client)
+    await addBusinessAddress(vendor)
 
     const response = await client
       .put('/v1/vendor/onboarding/tax')
@@ -264,8 +433,105 @@ test.group('Vendors | onboarding', (group) => {
     disk.assertExists(document.storageKey)
   })
 
-  test('only PDFs are accepted as tax forms', async ({ client }) => {
+  test('a tax form needs a business address first', async ({ client, assert }) => {
     const { session } = await newVendor(client)
+
+    const response = await uploadTax(client, session, 'llc', 'w9')
+
+    response.assertStatus(422)
+    assert.equal((response.body() as any).code, 'address_required')
+    assert.isNull(await VendorTaxDocument.first())
+
+    const onboarding = await client.get('/v1/vendor/onboarding').withSession(session)
+    assert.include(checklistItem(onboarding.body() as any, 'tax').detail, 'business address')
+  })
+
+  test('a US business uploads a W-9 with a US classification', async ({ client, assert }) => {
+    const { session, vendor } = await newVendor(client)
+    await addBusinessAddress(vendor, 'US')
+
+    const before = await client.get('/v1/vendor/onboarding').withSession(session)
+    assert.equal(checklistItem(before.body() as any, 'tax').detail, 'Upload your W-9 tax form')
+
+    for (const [classification, form] of [
+      ['foreign_individual', 'w8ben'],
+      ['foreign_entity', 'w8bene'],
+      ['foreign_individual', 'w9'],
+      ['llc', 'w8ben'],
+    ]) {
+      const refused = await uploadTax(client, session, classification, form)
+      refused.assertStatus(422)
+      assert.equal((refused.body() as any).code, 'tax_form_mismatch', `${classification}/${form}`)
+      assert.include((refused.body() as any).error, 'W-9')
+    }
+
+    for (const classification of [
+      'individual',
+      'sole_prop',
+      'c_corp',
+      's_corp',
+      'partnership',
+      'llc',
+    ]) {
+      const accepted = await uploadTax(client, session, classification, 'w9')
+      accepted.assertStatus(200)
+      assert.isTrue(checklistItem(accepted.body() as any, 'tax').complete, classification)
+    }
+  })
+
+  test('a non-US business uploads a W-8BEN or W-8BEN-E', async ({ client, assert }) => {
+    const { session, vendor } = await newVendor(client)
+    await addBusinessAddress(vendor, 'DE')
+
+    const before = await client.get('/v1/vendor/onboarding').withSession(session)
+    assert.equal(
+      checklistItem(before.body() as any, 'tax').detail,
+      'Upload your W-8BEN or W-8BEN-E tax form'
+    )
+
+    for (const [classification, form] of [
+      ['llc', 'w9'],
+      ['foreign_individual', 'w9'],
+      ['foreign_individual', 'w8bene'],
+      ['foreign_entity', 'w8ben'],
+      ['llc', 'w8ben'],
+    ]) {
+      const refused = await uploadTax(client, session, classification, form)
+      refused.assertStatus(422)
+      assert.equal((refused.body() as any).code, 'tax_form_mismatch', `${classification}/${form}`)
+      assert.include((refused.body() as any).error, 'W-8BEN')
+    }
+
+    for (const [classification, form] of [
+      ['foreign_individual', 'w8ben'],
+      ['foreign_entity', 'w8bene'],
+    ]) {
+      const accepted = await uploadTax(client, session, classification, form)
+      accepted.assertStatus(200)
+      assert.isTrue(checklistItem(accepted.body() as any, 'tax').complete, form)
+    }
+  })
+
+  test('moving the business to another country reopens the tax step', async ({
+    client,
+    assert,
+  }) => {
+    const { session, vendor } = await newVendor(client)
+    const address = await addBusinessAddress(vendor, 'US')
+    const uploaded = await uploadTax(client, session, 'llc', 'w9')
+    uploaded.assertStatus(200)
+
+    await Address.query().where('id', address.id).update({ country: 'CA' })
+
+    const response = await client.get('/v1/vendor/onboarding').withSession(session)
+    const tax = checklistItem(response.body() as any, 'tax')
+    assert.isFalse(tax.complete)
+    assert.equal(tax.detail, 'Your business address is in CA - upload a W-8BEN or W-8BEN-E instead')
+  })
+
+  test('only PDFs are accepted as tax forms', async ({ client }) => {
+    const { session, vendor } = await newVendor(client)
+    await addBusinessAddress(vendor)
 
     const response = await client
       .put('/v1/vendor/onboarding/tax')

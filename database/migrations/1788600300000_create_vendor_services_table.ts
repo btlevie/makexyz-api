@@ -16,6 +16,22 @@ export default class extends BaseSchema {
       // Services beyond printing, quoted through manual quotes. Printing isn't
       // a row here - it comes from approved vendor_technology_capabilities.
       table.enum('service', ['design', 'scanning', 'cnc']).notNullable()
+      // Declared by the vendor ('requested'), reviewed by an admin - same as
+      // vendor_technology_capabilities. Only 'approved' services are listed
+      // or count toward onboarding - see docs/VENDOR_ONBOARDING.md.
+      table
+        .enum('status', ['requested', 'approved', 'rejected'])
+        .notNullable()
+        .defaultTo('requested')
+      table.timestamp('reviewed_at').nullable()
+      table
+        .integer('reviewed_by_id')
+        .unsigned()
+        .nullable()
+        .references('id')
+        .inTable('users')
+        .onDelete('SET NULL')
+      // The vendor's own on/off switch (setServices).
       table.boolean('active').notNullable().defaultTo(true)
       // Set when an admin turns the service off; the vendor can't turn it
       // back on themselves while this is set.

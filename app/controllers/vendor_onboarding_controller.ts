@@ -13,6 +13,7 @@ import {
   resolveVendor,
   setCapabilities,
   submitForReview,
+  TaxFormNotAllowedError,
   updateProfile,
   uploadTaxDocument,
   VendorStatusError,
@@ -98,7 +99,11 @@ export default class VendorOnboardingController {
     }
     const input = await request.validateUsing(uploadVendorTaxDocumentValidator)
 
-    await uploadTaxDocument(vendor, input)
+    try {
+      await uploadTaxDocument(vendor, input)
+    } catch (error) {
+      return this.handleError(error, response)
+    }
     return await serialize(VendorOnboardingTransformer.transform(vendor))
   }
 
@@ -123,6 +128,9 @@ export default class VendorOnboardingController {
     }
     if (error instanceof VendorStatusError) {
       return response.conflict({ error: error.message })
+    }
+    if (error instanceof TaxFormNotAllowedError) {
+      return response.unprocessableEntity({ error: error.message, code: error.code })
     }
     if (error instanceof AgreementVersionError) {
       return response.unprocessableEntity({ error: error.message })

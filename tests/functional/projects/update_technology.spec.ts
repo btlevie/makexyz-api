@@ -16,7 +16,13 @@ import Quote from '#models/quote'
 import User from '#models/user'
 import Vendor from '#models/vendor'
 import { issueGrant } from '#services/project_grant_service'
-import { activeVendorAttributes, makeAdmin, withAdminAuth, withRole } from '#tests/helpers/vendors'
+import {
+  activeVendorAttributes,
+  approvePrinting,
+  makeAdmin,
+  withAdminAuth,
+  withRole,
+} from '#tests/helpers/vendors'
 import { signupCustomer } from '#tests/helpers/signup'
 
 async function signup(client: any) {
@@ -45,7 +51,14 @@ async function promote(staff: { user: User; session: any }, role: 'admin' | 'ven
     staff.session = withAdminAuth(staff.session, staff.user)
     return
   }
-  await Vendor.create({ uuid: string.uuid(), userId: staff.user.id, ...activeVendorAttributes() })
+  const vendor = await Vendor.create({
+    uuid: string.uuid(),
+    userId: staff.user.id,
+    ...activeVendorAttributes(),
+  })
+  // Instant-quote projects are printing work - only a vendor with an approved
+  // technology reaches them.
+  await approvePrinting(vendor)
   // A signed-up user is also a customer - act as the vendor.
   staff.session = withRole(staff.session, 'vendor')
 }
